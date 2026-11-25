@@ -2,7 +2,6 @@
 // For license information, please see license.txt
 /* eslint-disable */
 
-{% include "india_compliance/gst_india/report/utils.js" %}
 
 frappe.query_reports["HSN WISE OUTWARD SUMMARY"] = {
 	"filters": [
@@ -13,7 +12,7 @@ frappe.query_reports["HSN WISE OUTWARD SUMMARY"] = {
 			"options": "Company",
 			"reqd": 1,
 			"default": frappe.defaults.get_user_default("Company"),
-			"on_change": fetch_gstins
+			"on_change": report => india_compliance.set_gstin_filter_options(report, true)
 		},
 		{
 			"fieldname":"gst_hsn_code",
@@ -25,9 +24,13 @@ frappe.query_reports["HSN WISE OUTWARD SUMMARY"] = {
 		{
 			"fieldname":"company_gstin",
 			"label": __("Company GSTIN"),
-			"fieldtype": "Select",
-			"placeholder":"Company GSTIN",
-			"options": [""],
+			"fieldtype": "Autocomplete",
+            "reqd": 1,
+            get_query: function () {
+                return india_compliance.get_gstin_query(
+                    frappe.query_report.get_filter_value("company"), "Company", true
+                );
+            },
 			"width": "80"
 		},
 		{
@@ -47,13 +50,13 @@ frappe.query_reports["HSN WISE OUTWARD SUMMARY"] = {
 
 	],
 	onload: (report) => {
-		fetch_gstins(report);
+		india_compliance.set_gstin_filter_options(report, true, false);
 
 		report.page.add_inner_button(__("Download JSON"), function () {
 			var filters = report.get_values();
 
 			frappe.call({
-				method: 'erpnext.regional.report.hsn_wise_summary_of_outward_supplies.hsn_wise_summary_of_outward_supplies.get_json',
+				method: 'finbyzerp.finbyzerp.report.hsn_wise_outward_summary.hsn_wise_outward_summary.get_json',
 				args: {
 					data: report.data,
 					report_name: report.report_name,
@@ -61,12 +64,9 @@ frappe.query_reports["HSN WISE OUTWARD SUMMARY"] = {
 				},
 				callback: function(r) {
 					if (r.message) {
-						const args = {
-							cmd: 'erpnext.regional.report.hsn_wise_summary_of_outward_supplies.hsn_wise_summary_of_outward_supplies.download_json_file',
-							data: r.message.data,
-							report_name: r.message.report_name
-						};
-						open_url_post(frappe.request.url, args);
+                        india_compliance.trigger_file_download(
+                            JSON.stringify(r.message.data, null, 2), r.message.filename
+                        );
 					}
 				}
 			});
