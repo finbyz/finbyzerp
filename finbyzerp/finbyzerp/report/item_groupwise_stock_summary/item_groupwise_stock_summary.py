@@ -3,13 +3,18 @@
 
 from __future__ import unicode_literals
 import frappe
-import collections, functools, operator
+import functools
 from frappe import _
 from frappe.utils import flt
-# from finbyzerp.finbyzerp.override.item_wise_purchase_register import _execute as purchase_execute
-# from finbyzerp.finbyzerp.override.item_wise_sales_register import _execute as sales_execute
+from erpnext.accounts.report.item_wise_purchase_register.item_wise_purchase_register import execute as purchase_execute
+from erpnext.accounts.report.item_wise_sales_register.item_wise_sales_register import (
+    execute as sales_execute,
+    get_column_key,
+)
+from india_compliance.gst_india.constants import GST_ACCOUNT_FIELDS
 
 def execute(filters=None):
+	filters = frappe._dict(filters or {})
 	columns, data = [], []
 	columns = get_columns(filters) 
 	data = get_data(filters)
@@ -92,98 +97,43 @@ def get_item_group(filters):
 	
 
 def get_item_map(filters):
-	if not frappe.db.exists("GST Account",{"parent":"GST Settings","company":filters.company,"is_reverse_charge_account":0}):
-		frappe.throw(f"Please Define GST Account For Company: {filters.company} in GST Settings")
-	gst_accounts = frappe.get_doc("GST Account",{"parent":"GST Settings","company":filters.company,"is_reverse_charge_account":0})
+    # Use current invoice registers for item amounts and tax allocation.
+    # Never pass grouping through: subtotal rows would be counted twice.
+    report_filters = frappe._dict(filters.copy())
+    report_filters.pop("group_by", None)
+    report_filters.pop("show_total_row", None)
+    settings = frappe.get_cached_doc("GST Settings")
+    account_keys = {}
+    item_map, item_tax_map = {}, {}
+    purchase_only = filters.get("purchase") and not filters.get("sales")
+    sales_only = filters.get("sales") and not filters.get("purchase")
+    reports = []
+    if not sales_only:
+        reports.append((purchase_execute, {"Input", "Purchase Reverse Charge"}))
+    if not purchase_only:
+        reports.append((sales_execute, {"Output", "Sales Reverse Charge", "Output Refund"}))
 
-	if not frappe.db.exists("GST Account",{"parent":"GST Settings","company":filters.company,"is_reverse_charge_account":1}):
-		frappe.throw(f"Please Define Reverse Charge GST Accounts For Company: {filters.company} in GST Settings")
-	gst_accounts_reverse = frappe.get_doc("GST Account",{"parent":"GST Settings","company":filters.company,"is_reverse_charge_account":1})
-
-	accounts = frappe._dict({"cgst_account":gst_accounts.cgst_account,"sgst_account":gst_accounts.sgst_account,
-							"igst_account":gst_accounts.igst_account,"cess_account":gst_accounts.cess_account,
-							"tcs_account":gst_accounts.tcs_account,"export_reverse_charge_account":gst_accounts.export_reverse_charge_account})
-
-	reverse_accounts = frappe._dict({"cgst_account":gst_accounts_reverse.cgst_account,"sgst_account":gst_accounts_reverse.sgst_account,
-							"igst_account":gst_accounts_reverse.igst_account,"cess_account":gst_accounts_reverse.cess_account,
-							"tcs_account":gst_accounts_reverse.tcs_account,"export_reverse_charge_account":gst_accounts_reverse.export_reverse_charge_account})
-
-	# purchase_tax_amount_data = purchase_execute(filters)
-	# sales_tax_amount_data = sales_execute(filters)
-		
-	# data = frappe.db.sql("""
-	# 	select pii.item_code, pii.net_amount as net_amount 
-	# 	from `tabPurchase Invoice Item` as pii
-	# 	JOIN `tabPurchase Invoice` as pi on pi.name = pii.parent
-	# 	where pi.company = '{}' and pi.docstatus = 1 and (pii.item_code is not null or pii.item_code != '') and (pii.item_group is not null or pii.item_group != '')
-	# """.format(filters.company), as_dict = 1)
-
-	item_map = {}
-	item_tax_map = {}
-	if filters.get('purchase') and not filters.get('sales'):
-		item_map, item_tax_map = get_purchase_data(filters,accounts,reverse_accounts,item_map,item_tax_map,purchase_tax_amount_data)
-	elif filters.get('sales') and not filters.get('purchase'):
-		item_map, item_tax_map = get_sales_data(filters,accounts,reverse_accounts,item_map,item_tax_map,sales_tax_amount_data)
-	else:
-		item_map, item_tax_map = get_purchase_data(filters,accounts,reverse_accounts,item_map,item_tax_map,purchase_tax_amount_data)
-		item_map, item_tax_map = get_sales_data(filters,accounts,reverse_accounts,item_map,item_tax_map,sales_tax_amount_data)
-
-	return item_map, item_tax_map
-
-def get_purchase_data(filters,accounts,reverse_accounts,item_map,item_tax_map,purchase_tax_amount_data):
-	for tax in purchase_tax_amount_data[1]:
-		if tax['item_code'] in item_tax_map:
-			item_tax_map[tax['item_code']] += ((flt(tax.get(frappe.scrub(accounts.get("cgst_account") or "") + "_amount")) or 0) + (flt(tax.get(frappe.scrub(accounts.get("sgst_account") or "") + "_amount")) or 0)
-									+ (flt(tax.get(frappe.scrub(accounts.get("igst_account") or "") + "_amount"))or 0) + (flt(tax.get(frappe.scrub(accounts.get("cess_account") or "") + "_amount")) or 0) 
-									+ (flt(tax.get(frappe.scrub(accounts.get("tcs_account") or "") + "_amount")) or 0) + (flt(tax.get(frappe.scrub(accounts.get("export_reverse_charge_account") or "") + "_amount")) or 0)
-									+ (flt(tax.get(frappe.scrub(reverse_accounts.get("cgst_account") or "") + "_amount")) or 0) + (flt(tax.get(frappe.scrub(reverse_accounts.get("sgst_account") or "") + "_amount")) or 0)
-									+ (flt(tax.get(frappe.scrub(reverse_accounts.get("igst_account") or "") + "_amount"))or 0) + (flt(tax.get(frappe.scrub(reverse_accounts.get("cess_account") or "") + "_amount")) or 0) 
-									+ (flt(tax.get(frappe.scrub(reverse_accounts.get("tcs_account") or "") + "_amount")) or 0) + (flt(tax.get(frappe.scrub(reverse_accounts.get("export_reverse_charge_account") or "") + "_amount")) or 0))
-
-		else:
-			item_tax_map[tax['item_code']] = ((flt(tax.get(frappe.scrub(accounts.get("cgst_account") or "") + "_amount")) or 0) + (flt(tax.get(frappe.scrub(accounts.get("sgst_account") or "") + "_amount")) or 0)
-									+ (flt(tax.get(frappe.scrub(accounts.get("igst_account") or "") + "_amount")) or 0) + (flt(tax.get(frappe.scrub(accounts.get("cess_account") or "") + "_amount")) or 0) 
-									+ (flt(tax.get(frappe.scrub(accounts.get("tcs_account") or "") + "_amount")) or 0) + (flt(tax.get(frappe.scrub(accounts.get("export_reverse_charge_account") or "") + "_amount")) or 0)
-									+ (flt(tax.get(frappe.scrub(reverse_accounts.get("cgst_account") or "") + "_amount")) or 0) + (flt(tax.get(frappe.scrub(reverse_accounts.get("sgst_account") or "") + "_amount")) or 0)
-									+ (flt(tax.get(frappe.scrub(reverse_accounts.get("igst_account") or "") + "_amount")) or 0) + (flt(tax.get(frappe.scrub(reverse_accounts.get("cess_account") or "") + "_amount")) or 0) 
-									+ (flt(tax.get(frappe.scrub(reverse_accounts.get("tcs_account") or "") + "_amount")) or 0) + (flt(tax.get(frappe.scrub(reverse_accounts.get("export_reverse_charge_account") or "") + "_amount")) or 0))
-
-		if tax['item_code'] in item_map:
-			item_map[tax['item_code']] += tax.get('amount') or 0
-		else:
-			item_map[tax['item_code']] = tax.get('amount') or 0
-
-		if tax['item_name'] == "Opening Invoice Item":
-			if tax['item_name'] in item_map:
-				item_map[tax['item_name']] += tax.get('amount') or 0
-			else:
-				item_map[tax['item_name']] = tax.get('amount') or 0
-
-	return item_map, item_tax_map
-
-def get_sales_data(filters,accounts,reverse_accounts,item_map,item_tax_map,sales_tax_amount_data):
-	for tax in sales_tax_amount_data[1]:
-		if tax['item_code'] in item_tax_map:
-			item_tax_map[tax['item_code']] += ((flt(tax.get(frappe.scrub(accounts.get("cgst_account") or "") + "_amount")) or 0) + (flt(tax.get(frappe.scrub(accounts.get("sgst_account") or "") + "_amount")) or 0)
-									+ (flt(tax.get(frappe.scrub(accounts.get("igst_account") or "") + "_amount"))or 0) + (flt(tax.get(frappe.scrub(accounts.get("cess_account") or "") + "_amount")) or 0) 
-									+ (flt(tax.get(frappe.scrub(accounts.get("tcs_account") or "") + "_amount")) or 0) + (flt(tax.get(frappe.scrub(accounts.get("export_reverse_charge_account") or "") + "_amount")) or 0))
-		else:
-			item_tax_map[tax['item_code']] = ((flt(tax.get(frappe.scrub(accounts.get("cgst_account") or "") + "_amount")) or 0) + (flt(tax.get(frappe.scrub(accounts.get("sgst_account") or "") + "_amount")) or 0)
-									+ (flt(tax.get(frappe.scrub(accounts.get("igst_account") or "") + "_amount")) or 0) + (flt(tax.get(frappe.scrub(accounts.get("cess_account") or "") + "_amount")) or 0) 
-									+ (flt(tax.get(frappe.scrub(accounts.get("tcs_account") or "") + "_amount")) or 0) + (flt(tax.get(frappe.scrub(accounts.get("export_reverse_charge_account") or "") + "_amount")) or 0))
-
-		if tax['item_code'] in item_map:
-			item_map[tax['item_code']] += tax.get('amount') or 0
-		else:
-			item_map[tax['item_code']] = tax.get('amount') or 0
-
-		if tax['item_name'] == "Opening Invoice Item":
-			if tax['item_name'] in item_map:
-				item_map[tax['item_name']] += tax.get('amount') or 0
-			else:
-				item_map[tax['item_name']] = tax.get('amount') or 0
-
-	return item_map, item_tax_map
+    for report, account_types in reports:
+        accounts = {
+            row.get(field)
+            for row in settings.gst_accounts
+            if row.company == filters.company and row.account_type in account_types
+            for field in GST_ACCOUNT_FIELDS
+            if row.get(field)
+        }
+        tax_fields = {get_column_key(account, account_keys) + "_amount" for account in accounts}
+        rows = report(report_filters.copy())[1]
+        for row in rows:
+            item_code = row.get("item_code")
+            if not item_code and row.get("item_name") == "Opening Invoice Item":
+                item_code = "Opening Invoice Item"
+            if not item_code:
+                continue
+            item_map[item_code] = item_map.get(item_code, 0) + flt(row.get("amount"))
+            item_tax_map[item_code] = item_tax_map.get(item_code, 0) + sum(
+                flt(row.get(field)) for field in tax_fields
+            )
+    return item_map, item_tax_map
 
 def filter_item_group(filters,item_group, depth=10):
 	parent_children_map = {}

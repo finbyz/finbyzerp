@@ -3,12 +3,13 @@
 from __future__ import unicode_literals
 import frappe
 from frappe import _
-import re
+from frappe.utils import getdate
 
 def execute(filters=None):
+	filters = frappe._dict(filters or {})
 	if filters.get("from_date") and filters.get("to_date"):
-		if filters.get("from_date") > filters.get("to_date"):
-			frappe.throw(_("From Date cannot be less than To Date"))
+		if getdate(filters.get("from_date")) > getdate(filters.get("to_date")):
+			frappe.throw(_("From Date cannot be greater than To Date"))
 
 	columns, data = get_data(filters)
 	return columns, data
@@ -16,12 +17,20 @@ def execute(filters=None):
 
 def get_data(filters):
 	conditions = ""
+	# These optional custom fields are not installed on every site.
+	meta = frappe.get_meta("Quality Inspection")
+	optional_fields = ("lot_number", "type_of_quality", "type_of_report", "shade")
+	optional_select = ", ".join(
+		f"qi.`{field}` as `{field}`" if meta.has_field(field) else f"NULL as `{field}`"
+		for field in optional_fields
+	)
+	item_group = "COALESCE(NULLIF(qi.item_group, ''), item.item_group)" if meta.has_field("item_group") else "item.item_group"
 
 	if filters.get("item_code"):
 		conditions += f"and qi.item_code = {frappe.db.escape(filters.get('item_code'))}"
 	
 	if filters.get("item_group"):
-		conditions += f"and qi.item_group = {frappe.db.escape(filters.get('item_group'))}"
+		conditions += f"and {item_group} = {frappe.db.escape(filters.get('item_group'))}"
 	
 	if filters.get("status"):
 		conditions += f"and qi.status = {frappe.db.escape(filters.get('status'))}"
@@ -36,20 +45,17 @@ def get_data(filters):
 		SELECT 
 			qi.report_date, 
 			qi.name,
-			qi.lot_number,
-			qi.type_of_quality,
-			qi.type_of_report,
-			qi.shade,
+			{optional_select},
 			qi.item_code,
-			qi.item_group,
+			{item_group} as item_group,
 			qi.status,
 			qi.reference_type,
 			qi.reference_name,
 			qir.specification, qir.reading_value
 		FROM 
-			`tabQuality Inspection Reading` as qir
-		LEFT JOIN 
-			`tabQuality Inspection` as qi ON qir.parent = qi.name
+			`tabQuality Inspection` as qi
+		LEFT JOIN `tabQuality Inspection Reading` as qir ON qir.parent = qi.name
+		LEFT JOIN `tabItem` as item ON item.name = qi.item_code
 		WHERE
 			qi.report_date between %s AND %s
 			{conditions}
@@ -73,21 +79,27 @@ def get_data(filters):
 			{"label": _("Reference Name"), "fieldname": "ref_name", "fieldtype": "Data","width": 150},\
 		]
 
+	for column in columns:
+		field = "lot_number" if column["fieldname"] == "lot_no" else column["fieldname"]
+		if field in optional_fields and not meta.has_field(field):
+			column["hidden"] = 1
+
 	unique_specification = []
 	for row in quality_inspection_data:
-		if row.specification not in unique_specification:
+		if row.specification and row.specification not in unique_specification:
 			columns.append({"label": _(f"{row.specification}"), "fieldname": f"{row.specification}", "fieldtype": "Data", "width": 80})
 			unique_specification.append(row.specification)
 		
-		if unique_data.get(row.name):
-			unique_data[row.name][row.specification] = row.reading_value
-		else:
+		if not unique_data.get(row.name):
 			unique_data.update({row.name : {}})
 			unique_data[row.name].update({
 				"name": row.name,
 				"report_date": row.report_date, "lot_no": row.lot_number, "item_code": row.item_code, "item_group": row.item_group, 
-				"status": row.status,"type_of_quality": row.type_of_quality, "type_of_report": row.type_of_report, "shade": row.shade, "ref_type": row.reference_type, "ref_name": row.reference_name, row.specification : row.reading_value
+				"status": row.status,"type_of_quality": row.type_of_quality, "type_of_report": row.type_of_report, "shade": row.shade, "ref_type": row.reference_type, "ref_name": row.reference_name
 			})
+
+		if row.specification:
+			unique_data[row.name][row.specification] = row.reading_value
 
 	data = []
 	for row in unique_data:
