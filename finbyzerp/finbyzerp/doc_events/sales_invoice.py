@@ -160,8 +160,8 @@ def other_contact_list(self):
     
     if email_lst:
         self.email = ", ".join(email_lst)
-        frappe.db.set_value("Purchase Order", self.name, "email", self.email)
+        frappe.db.set_value("Sales Invoice", self.name, "email", self.email)
         
     else:
         self.email = " "
-        frappe.db.set_value("Purchase Order", self.name, "email", " ")
+        frappe.db.set_value("Sales Invoice", self.name, "email", " ")
