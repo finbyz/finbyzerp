@@ -9,6 +9,7 @@ from frappe import _
 from frappe.model.meta import get_field_precision
 from frappe.utils import cstr, flt, getdate
 from six import iteritems
+from finbyzerp.finbyzerp.report.sales_tax_details import get_hsn_tax_accounts
 
 import erpnext
 from india_compliance.gst_india.utils import get_gst_accounts_by_type, get_company_gstin_number
@@ -155,128 +156,9 @@ def get_tax_conditions(filters):
 
 	return conditions
 
-def get_tax_accounts(
-	filters,
-	item_list,
-	columns,
-	company_currency,
-	doctype="Sales Invoice",
-	tax_doctype="Sales Taxes and Charges",
-):
-	item_row_map = {}
-	tax_columns = []
-	invoice_item_row = {}
-	itemised_tax = {}
-	conditions = ""
-
-	tax_amount_precision = (
-		get_field_precision(
-			frappe.get_meta(tax_doctype).get_field("tax_amount"), currency=company_currency
-		)
-		or 2
-	)
-
-	tax_conditions = get_tax_conditions(filters)
-	match_conditions = frappe.build_match_conditions("Sales Invoice")
-	if match_conditions:
-		match_conditions = " and {0} ".format(match_conditions)
-
-	tax_query = frappe.db.sql(
-		"""
-		select
-			`tabSales Taxes and Charges`.item_wise_tax_detail, `tabSales Taxes and Charges`.parent, `tabSales Taxes and Charges`.name as tax_name
-		from
-			`tabSales Invoice`,
-			`tabSales Taxes and Charges`
-		where
-			`tabSales Taxes and Charges`.parent = `tabSales Invoice`.name
-			and `tabSales Taxes and Charges`.tax_amount != 0
-			and `tabSales Invoice`.docstatus = 1 %s %s
-		"""
-		% (tax_conditions, match_conditions),
-		filters,
-		as_dict=1,
-	)
-
-	tax_dict = {}
-	tax_count_dict = {}
-	for tax_row in tax_query:
-		tax_dict[tax_row.parent] = tax_row
-		if tax_count_dict.get(tax_row.parent):
-			tax_count_dict[tax_row.parent] += 1
-		else:
-			tax_count_dict[tax_row.parent] = 1
-
-	for d in item_list:
-		tax_data = tax_dict.get(d.parent)
-		
-		if tax_data and tax_data.get('item_wise_tax_detail') and d.base_net_amount != 0:
-			tax_item_wise = json.loads(tax_data.get('item_wise_tax_detail'))
-			d['tax_rate'] = (tax_item_wise.get(d.item_code)[0] or 0) * (tax_count_dict.get(d.parent) or 0)
-		else:
-			d['tax_rate'] = 0
-		
-		invoice_item_row.setdefault(d.parent, []).append(d)
-		item_row_map.setdefault(d.parent, {}).setdefault(d.item_code or d.item_name, []).append(d)
-	
-	tax_details = frappe.db.sql(
-		"""
-		select
-			parent, account_head, item_wise_tax_detail,
-			base_tax_amount_after_discount_amount
-		from `tab%s`
-		where
-			parenttype = %s and docstatus = 1
-			and tax_amount != 0
-			and (description is not null and description != '')
-			and parent in (%s)
-			%s
-		order by description
-	"""
-		% (tax_doctype, "%s", ", ".join(["%s"] * len(invoice_item_row)), conditions),
-		tuple([doctype] + list(invoice_item_row)),
-	)
-
-	for parent, account_head, item_wise_tax_detail, tax_amount in tax_details:
-
-		if account_head not in tax_columns and tax_amount:
-			# as description is text editor earlier and markup can break the column convention in reports
-			tax_columns.append(account_head)
-
-		if item_wise_tax_detail:
-			try:
-				item_wise_tax_detail = json.loads(item_wise_tax_detail)
-
-				for item_code, tax_data in item_wise_tax_detail.items():
-					if not frappe.db.get_value("Item", item_code, "gst_hsn_code"):
-						continue
-					itemised_tax.setdefault(item_code, frappe._dict())
-					if isinstance(tax_data, list):
-						tax_amount = tax_data[1]
-					else:
-						tax_amount = 0
-
-					for d in item_row_map.get(parent, {}).get(item_code, []):
-						item_tax_amount = tax_amount
-						if item_tax_amount:
-							itemised_tax.setdefault((parent, item_code), {})[account_head] = frappe._dict(
-								{"tax_amount": flt(item_tax_amount, tax_amount_precision)}
-							)
-			except ValueError:
-				continue
-
-	tax_columns.sort()
-	for account_head in tax_columns:
-		columns.append(
-			{
-				"label": account_head,
-				"fieldname": frappe.scrub(account_head),
-				"fieldtype": "Float",
-				"width": 110,
-			}
-		)
-
-	return itemised_tax, tax_columns
+def get_tax_accounts(filters, item_list, columns, company_currency,
+                     doctype="Sales Invoice", tax_doctype="Sales Taxes and Charges"):
+    return get_hsn_tax_accounts(item_list, columns, filters.company)
 
 
 def get_merged_data(columns, data):
