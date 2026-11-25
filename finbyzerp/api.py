@@ -2,6 +2,7 @@ import frappe
 from erpnext.accounts.utils import get_fiscal_year
 from erpnext.stock.doctype.repost_item_valuation.repost_item_valuation import execute_repost_item_valuation
 from frappe.model.mapper import get_mapped_doc
+from frappe.query_builder.functions import GroupConcat
 from frappe.utils import now_datetime
 
 
@@ -58,15 +59,19 @@ def send_sales_invoice_mails():
 	if not account_settings.send_overdue_reminder:
 		return
 
-	data = frappe.get_all("Sales Invoice", filters={
-			'status': ['in', ('Overdue')],
-			'outstanding_amount':(">", 5000),
-			'docstatus': 1,
-			'is_opening': 'No',
-		},
-		order_by='posting_date',
-		group_by= "customer,company",
-		fields=["group_concat(name) as name", "customer", "company"]
+	# Frappe v16 does not allow SQL functions as strings in get_all fields,
+	# and GROUP_CONCAT has no dict syntax, so this uses frappe.qb.
+	si = frappe.qb.DocType("Sales Invoice")
+	data = (
+		frappe.qb.from_(si)
+		.select(GroupConcat(si.name).as_("name"), si.customer, si.company)
+		.where(si.status == "Overdue")
+		.where(si.outstanding_amount > 5000)
+		.where(si.docstatus == 1)
+		.where(si.is_opening == "No")
+		.groupby(si.customer, si.company)
+		.orderby(si.posting_date)
+		.run(as_dict=True)
 	)
 	if not frappe.db.exists("Email Template", "Payment Reminder"):
 		return "hello"
