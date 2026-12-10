@@ -41,7 +41,11 @@ fixtures = [
     {
         "dt": "Custom Field",
         "filters": {"module": ["in", ["Finbyzerp"]]},
-    }
+    },
+    {
+        "dt": "Property Setter",
+        "filters": {"module": ["in", ["Finbyzerp"]]},
+    },
 ]
 # Doctype Js
 doctype_js = {
@@ -59,12 +63,16 @@ doctype_js = {
     "Opening Invoice Creation Tool": "public/js/doctype_js/opening_invoice_creation_tool.js",
     "BOM": "public/js/doctype_js/bom.js",
     "Quotation": "public/js/doctype_js/quotation.js",
+    "Supplier": "public/js/doctype_js/supplier.js",
 }
 
 # Doc Events
 doc_events = {
     "*": {
         "before_naming": "finbyzerp.finbyzerp.doc_events.naming_series.before_naming",
+    },
+    "Supplier": {
+        "before_validate": "finbyzerp.finbyzerp.doc_events.supplier.link_primary_contact",
     },
     ("Quotation", "Sales Order", "Delivery Note", "Sales Invoice"): {
         "on_submit": "finbyzerp.finbyzerp.doc_events.sales_comment.on_submit",
