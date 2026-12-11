@@ -2,7 +2,6 @@ import frappe
 from erpnext.accounts.utils import get_fiscal_year
 from erpnext.stock.doctype.repost_item_valuation.repost_item_valuation import execute_repost_item_valuation
 from frappe.model.mapper import get_mapped_doc
-from frappe.query_builder.functions import GroupConcat
 from frappe.utils import now_datetime
 
 
@@ -59,20 +58,23 @@ def send_sales_invoice_mails():
 	if not account_settings.send_overdue_reminder:
 		return
 
-	# Frappe v16 does not allow SQL functions as strings in get_all fields,
-	# and GROUP_CONCAT has no dict syntax, so this uses frappe.qb.
-	si = frappe.qb.DocType("Sales Invoice")
-	data = (
-		frappe.qb.from_(si)
-		.select(GroupConcat(si.name).as_("name"), si.customer, si.company)
-		.where(si.status == "Overdue")
-		.where(si.outstanding_amount > 5000)
-		.where(si.docstatus == 1)
-		.where(si.is_opening == "No")
-		.groupby(si.customer, si.company)
-		.orderby(si.posting_date)
-		.run(as_dict=True)
+	data = frappe.get_all("Sales Invoice", filters={
+			'status': ['in', ('Overdue')],
+			'outstanding_amount':(">", 5000),
+			'docstatus': 1,
+			'is_opening': 'No',
+		},
+		order_by='posting_date',
+		fields=["name", "customer", "company"]
 	)
+	# NewV16: v16 get_all rejects SQL functions like group_concat in fields; group in Python instead
+	grouped = {}
+	for row in data:
+		key = (row.customer, row.company)
+		if key not in grouped:
+			grouped[key] = frappe._dict(customer=row.customer, company=row.company, names=[])
+		grouped[key].names.append(row.name)
+	data = list(grouped.values())
 	if not frappe.db.exists("Email Template", "Payment Reminder"):
 		return "hello"
 	email_template = frappe.get_doc("Email Template", "Payment Reminder")
@@ -87,7 +89,7 @@ def send_sales_invoice_mails():
 			continue
 		
 		context = {"customer": d.customer, "company": d.company}
-		context['sales_invoices'] = [frappe.get_doc("Sales Invoice", name) for name in d.name.split(",")]
+		context['sales_invoices'] = [frappe.get_doc("Sales Invoice", name) for name in d.names]
 
 		recipients_emails = ",".join([doc.email for doc in context['sales_invoices'] if doc.email and doc.email.replace(" ", "")])
 		emails = ",".join(sorted(list(set(recipients_emails.split(",")))))
@@ -105,4 +107,4 @@ def send_sales_invoice_mails():
 			subject=frappe.render_template(email_template.subject, context),
 			message=frappe.render_template(email_template.response_html, context),
 		)
-	return "Payment Reminder Mails Send"
+	return "Payment Reminder Mails Send"
