@@ -6,3 +6,4 @@ finbyzerp.patches.create_custom_field_for_einvoice
 finbyzerp.patches.gst_settings
 finbyzerp.patches.navbar_setting
 finbyzerp.patches.add_index_comments
+finbyzerp.patches.delete_opening_invoice_currency_field
