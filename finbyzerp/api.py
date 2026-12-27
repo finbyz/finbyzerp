@@ -30,22 +30,10 @@ def get_naming_series_name(name, fiscal=None, company_series=None):
 	return name
 
 
-# Forms that ask for the next number of a series
-COUNTER_SERIES_DOCTYPES = (
-	"Sales Order",
-	"Delivery Note",
-	"Sales Invoice",
-	"Purchase Order",
-	"Purchase Receipt",
-	"Purchase Invoice",
-	"Payment Entry",
-	"Stock Entry",
-)
-
-
 @frappe.whitelist()
 def check_counter_series(name, company_series=None, date=None):
-	if not any(frappe.has_permission(doctype, "create") for doctype in COUNTER_SERIES_DOCTYPES):
+	# called from many forms, also in client apps (Gate Exit, Inward Sample): any desk user, never a portal login
+	if frappe.get_cached_value("User", frappe.session.user, "user_type") != "System User":
 		frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
 
 	if not date:

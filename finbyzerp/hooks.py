@@ -2,17 +2,6 @@
 # Imports
 
 from __future__ import unicode_literals
-from erpnext.selling.report.pending_so_items_for_purchase_request import (
-    pending_so_items_for_purchase_request,
-)
-from erpnext.selling.report.sales_order_analysis import sales_order_analysis
-from finbyzerp.finbyzerp.override.pending_so_items_for_purchase_request import (
-    execute as pending_so_items_for_purchase_request_execute,
-)
-from finbyzerp.finbyzerp.override.sales_order_analysis import (
-    execute as sales_order_analysis_execute,
-)
-
 from . import __version__ as app_version
 
 app_name = "finbyzerp"
@@ -34,9 +23,6 @@ website_context = {
     "splash_image": "/assets/finbyzerp/images/FinbyzLogo.svg",
 }
 
-# doctype_list_js = {
-#     "Batch": "public/js/doctype_js/batch_list.js",
-# }
 fixtures = [
     {
         "dt": "Custom Field",
@@ -71,12 +57,6 @@ doc_events = {
     },
     "Supplier": {
         "before_validate": "finbyzerp.finbyzerp.doc_events.supplier.link_primary_contact",
-    },
-    ("Quotation", "Sales Order", "Delivery Note", "Sales Invoice"): {
-        "on_submit": "finbyzerp.finbyzerp.doc_events.sales_comment.on_submit",
-        "before_update_after_submit": "finbyzerp.finbyzerp.doc_events.sales_comment.before_update_after_submit",
-        "before_cancel": "finbyzerp.finbyzerp.doc_events.sales_comment.on_cancel",
-        "on_trash": "finbyzerp.finbyzerp.doc_events.sales_comment.on_trash",
     },
     "Sales Order":{
         "validate" : "finbyzerp.finbyzerp.doc_events.sales_order.validate",
@@ -130,17 +110,14 @@ doc_events = {
 # Override Doctype Class
 override_doctype_class = {
     "Customize Form": "finbyzerp.finbyzerp.override.doctype.customize_form.CustomizeForm",
-    "Custom Field": "finbyzerp.finbyzerp.override.doctype.custom_field.CustomFieldOverride",
     "Document Naming Settings": "finbyzerp.finbyzerp.override.doctype.document_naming_settings.DocumentNamingSettings",
     "Opening Invoice Creation Tool": "finbyzerp.finbyzerp.override.doctype.opening_invoice_creation_tool.OpeningInvoiceCreationTool",
-    "Address": "finbyzerp.finbyzerp.override.doctype.address.Address",
 }
 
 # Override Doctype Dashboards
 override_doctype_dashboards = {
     "Lead": "finbyzerp.finbyzerp.override.override_doctype_dashboards.lead.get_data",
     "Customer": "finbyzerp.finbyzerp.override.override_doctype_dashboards.customer.get_data",
-    "Opportunity": "finbyzerp.finbyzerp.override.override_doctype_dashboards.opportunity.get_data",
 }
 
 override_whitelisted_methods = {
@@ -159,14 +136,3 @@ scheduler_events = {
 		]
 	},
 }
-
-
-
-
-# Report
-sales_order_analysis.execute = sales_order_analysis_execute
-pending_so_items_for_purchase_request.execute = pending_so_items_for_purchase_request_execute
-
-# NewV16: make sure the monkey patches in this file are applied in every worker process
-before_request = ["finbyzerp.ensure_monkey_patches"]
-before_job = ["finbyzerp.ensure_monkey_patches"]

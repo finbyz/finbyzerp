@@ -2,9 +2,6 @@
 # For license information, please see license.txt
 
 from __future__ import unicode_literals
-from fileinput import close
-from multiprocessing import Condition
-from dataclasses_json import config
 import frappe
 from frappe.utils import escape_html, getdate
 from dateutil.relativedelta import relativedelta
