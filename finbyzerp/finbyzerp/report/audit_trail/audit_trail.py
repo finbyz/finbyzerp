@@ -30,14 +30,15 @@ def get_data(filters):
     condition = ""
 
     if filters.get("company"):
-        condition += f""" and gl.company = '{filters.get("company")}'"""
+        condition += " and gl.company = %(company)s"
     if filters.get("fiscal_year"):
-        condition += f""" and gl.fiscal_year = '{filters.get("fiscal_year")}'"""
+        condition += " and gl.fiscal_year = %(fiscal_year)s"
 
     data = frappe.db.sql(
         f""" Select gl.posting_date , gl.voucher_no , gl.voucher_type , gl.is_cancelled
 							From `tabGL Entry` as gl Where gl.docstatus = 1 and gl.is_cancelled = 1 {condition}
 							group by gl.voucher_no """,
+        filters,
         as_dict=1,
     )
     voucher_wise_dict = {}
@@ -52,7 +53,7 @@ def get_data(filters):
     for voucher in voucher_wise_dict:
         if not voucher_wise_dict[voucher]:
             return
-        voucher_list = ", ".join(f"'{i}'" for i in voucher_wise_dict[voucher])
+        voucher_list = {"vouchers": voucher_wise_dict[voucher]}
         voucher_data = frappe.db.sql(
             f"""
 			SELECT
@@ -60,8 +61,9 @@ def get_data(filters):
 			FROM 
 				`tab{voucher}`
 			WHERE
-				name in ({voucher_list})
+				name in %(vouchers)s
 		""",
+            voucher_list,
             as_dict=1,
         )
 
@@ -76,8 +78,9 @@ def get_data(filters):
 			FROM 
 				`tab{voucher}`
 			WHERE
-				amended_from in ({voucher_list})
+				amended_from in %(vouchers)s
 		""",
+            voucher_list,
             as_dict=1,
         )
 
