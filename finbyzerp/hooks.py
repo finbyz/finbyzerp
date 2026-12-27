@@ -50,12 +50,6 @@ doc_events = {
     "*": {
         "before_naming": "finbyzerp.finbyzerp.doc_events.naming_series.before_naming",
     },
-    ("Quotation", "Sales Order", "Delivery Note", "Sales Invoice"): {
-        "on_submit": "finbyzerp.finbyzerp.doc_events.sales_comment.on_submit",
-        "before_update_after_submit": "finbyzerp.finbyzerp.doc_events.sales_comment.before_update_after_submit",
-        "before_cancel": "finbyzerp.finbyzerp.doc_events.sales_comment.on_cancel",
-        "on_trash": "finbyzerp.finbyzerp.doc_events.sales_comment.on_trash",
-    },
     "Sales Order":{
         "validate" : "finbyzerp.finbyzerp.doc_events.sales_order.validate",
         "on_update_after_submit": "finbyzerp.finbyzerp.doc_events.sales_order.on_update_after_submit",
