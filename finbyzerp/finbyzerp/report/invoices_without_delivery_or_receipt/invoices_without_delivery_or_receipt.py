@@ -30,7 +30,7 @@ def get_data(filters):
 		select
 			invoice.name as invoice_name, invoice_item.item_code, invoice_item.net_amount as invoice_amount,
 			IFNULL(dn_pr.name, null) as name,
-			IF(dn_pr.posting_date between '{filters.from_date}' and '{filters.to_date}', IFNULL(dni.net_amount,0), 0) as receipt_net_amount
+			IF(dn_pr.posting_date between %(from_date)s and %(to_date)s, IFNULL(dni.net_amount,0), 0) as receipt_net_amount
 		from 
 			`tab{doctype}` as invoice
 			JOIN `tab{child_doctype}` as invoice_item on invoice_item.parent = invoice.name
@@ -40,10 +40,10 @@ def get_data(filters):
 			(invoice_item.{scrub(delivery_receipt_name)} is null or invoice_item.{scrub(delivery_receipt_name)} = '' or
 			(invoice_item.{scrub(delivery_receipt_name)} is not null and round(dni.net_amount) != round(invoice_item.net_amount) and dni.docstatus = 1)) and
 			invoice.update_stock = 0 and invoice.is_opening = 'No' and invoice.docstatus = 1 and
-			invoice.company = '{filters.company}' and invoice.posting_date between '{filters.from_date}' and '{filters.to_date}'
+			invoice.company = %(company)s and invoice.posting_date between %(from_date)s and %(to_date)s
 		order by
 			invoice.posting_date desc
-	""",as_dict= True)
+	""", filters, as_dict= True)
 
 	if not filters.show_only_invoice_data:
 		# Get Delivery or Receipt where invoice amount is not same or  Delivery or Receipt without invoice
@@ -65,7 +65,7 @@ def get_data(filters):
 			select
 				dn_pr.name, dn_pr_item.item_code, dn_pr_item.net_amount as receipt_net_amount,
 				IFNULL(si_pi.name, null) as invoice_name,
-				IF(si_pi.posting_date between '{filters.from_date}' and '{filters.to_date}', IFNULL(pii_sii.net_amount,0), 0) as invoice_amount
+				IF(si_pi.posting_date between %(from_date)s and %(to_date)s, IFNULL(pii_sii.net_amount,0), 0) as invoice_amount
 			from 
 				`tab{doctype_2}` as dn_pr
 				JOIN `tab{child_doctype_2}` as dn_pr_item on dn_pr_item.parent = dn_pr.name
@@ -75,10 +75,10 @@ def get_data(filters):
 				(pii_sii.{scrub(delivery_receipt_name)} is null or pii_sii.{scrub(delivery_receipt_name)} = '' or
 				(pii_sii.{scrub(delivery_receipt_name)} is not null and round(dn_pr_item.net_amount) != round(pii_sii.net_amount) and si_pi.docstatus = 1)) and
 				dn_pr.docstatus = 1 and
-				dn_pr.company = '{filters.company}' and dn_pr.posting_date between '{filters.from_date}' and '{filters.to_date}'
+				dn_pr.company = %(company)s and dn_pr.posting_date between %(from_date)s and %(to_date)s
 			order by
 				dn_pr.posting_date desc
-		""",as_dict= True)
+		""", filters, as_dict= True)
 
 	return data
 
