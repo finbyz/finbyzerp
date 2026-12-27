@@ -10,6 +10,7 @@ from frappe.model.document import Document
 from frappe.utils import add_days, add_months, format_date, getdate, today
 from frappe.utils.jinja import validate_template
 from frappe.utils.pdf import get_pdf
+from frappe.utils.safe_exec import get_safe_globals
 from frappe.www.printview import get_print_style
 
 from erpnext import get_company_currency
@@ -235,7 +236,8 @@ def get_context(customer, doc):
 	return {
 		"doc": template_doc,
 		"customer": frappe.get_doc("Customer", customer),
-		"frappe": frappe.utils,
+		# never the real frappe.utils module: templates could reach os and sys through it
+		"frappe": get_safe_globals()["frappe"]["utils"],
 	}
 
 
