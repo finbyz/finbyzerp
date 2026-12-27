@@ -5,9 +5,11 @@ from __future__ import unicode_literals
 import frappe
 from frappe import _
 from frappe.utils import flt
+from finbyzerp.finbyzerp.report_permissions import check_company_permission
 # import frappe
 
 def execute(filters):
+	check_company_permission(filters.get("company"), "Stock Ledger Entry")
 	from_date = filters.get('from_date')
 	to_date = filters.get('to_date')
 	columns = get_columns()

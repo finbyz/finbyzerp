@@ -3,8 +3,10 @@
 
 from frappe import _
 import frappe
+from finbyzerp.finbyzerp.report_permissions import check_company_permission
 
 def execute(filters=None):
+    check_company_permission(filters.get("company"), "GL Entry")
     columns, data = [], []
     data = get_data(filters)
     columns = get_columns()

@@ -4,10 +4,12 @@
 import frappe
 from frappe import _
 from frappe.utils import flt
+from finbyzerp.finbyzerp.report_permissions import check_company_permission
 from erpnext.accounts.report.financial_statements import get_columns, get_data, get_period_list
 
 
 def execute(filters=None):
+	check_company_permission(filters.get("company"), "GL Entry")
 	columns, data = [], []
 
 	columns = get_columns(filters)

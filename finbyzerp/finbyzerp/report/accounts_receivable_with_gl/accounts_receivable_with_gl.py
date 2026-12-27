@@ -4,6 +4,7 @@
 from __future__ import unicode_literals
 import frappe, erpnext
 from frappe import _, scrub
+from finbyzerp.finbyzerp.report_permissions import check_company_permission
 from frappe.utils import getdate, nowdate, flt, cint, formatdate, cstr, now, time_diff_in_seconds
 from collections import OrderedDict
 from erpnext.accounts.utils import get_currency_precision
@@ -51,6 +52,7 @@ class ReceivablePayableReport(object):
 	def set_defaults(self):
 		if not self.filters.get("company"):
 			self.filters.company = frappe.db.get_single_value('Global Defaults', 'default_company')
+		check_company_permission(self.filters.company, "GL Entry")
 		self.company_currency = frappe.get_cached_value('Company',  self.filters.get("company"), "default_currency")
 		self.currency_precision = get_currency_precision() or 2
 		self.dr_or_cr = "debit" if self.filters.party_type == "Customer" else "credit"

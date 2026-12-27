@@ -10,8 +10,10 @@ from frappe.utils import escape_html, getdate
 from dateutil.relativedelta import relativedelta
 
 from itertools import zip_longest
+from finbyzerp.finbyzerp.report_permissions import check_company_permission
 
 def execute(filters=None):
+	check_company_permission(filters.get("company"), "GL Entry")
 	columns, data = [], []
 	columns = [
 		{

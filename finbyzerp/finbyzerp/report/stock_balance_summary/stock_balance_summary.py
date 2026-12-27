@@ -6,6 +6,7 @@ from collections import defaultdict
 
 import frappe
 from frappe import _
+from finbyzerp.finbyzerp.report_permissions import check_company_permission
 from frappe.query_builder.functions import CombineDatetime, Sum
 from frappe.utils import cint, flt, get_datetime
 from erpnext.stock.stock_ledger import get_previous_sle
@@ -21,6 +22,7 @@ from erpnext.stock.utils import (
 
 
 def execute(filters=None):
+    check_company_permission(filters.get("company"), "Stock Ledger Entry")
     is_reposting_item_valuation_in_progress()
     include_uom = filters.get("include_uom")
     columns = get_columns(filters)

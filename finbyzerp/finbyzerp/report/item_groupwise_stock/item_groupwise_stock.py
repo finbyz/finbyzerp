@@ -6,10 +6,12 @@ import frappe
 import functools
 # from past.builtins import cmp
 from frappe import _
+from finbyzerp.finbyzerp.report_permissions import check_company_permission
 from frappe.utils import escape_html, flt
 # import frappe
 
 def execute(filters=None):
+	check_company_permission(filters.get("company"), "Stock Ledger Entry")
 	columns, data = [], []
 	columns = [
 		{

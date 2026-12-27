@@ -3,9 +3,11 @@
 
 import frappe
 from frappe import _, scrub
+from finbyzerp.finbyzerp.report_permissions import check_company_permission
 
 def execute(filters=None):
 	filters = frappe._dict(filters) if filters else frappe._dict()
+	check_company_permission(filters.company, "Sales Invoice" if filters.doctype == "Sales" else "Purchase Invoice")
 	columns, data = [], []
 	columns = get_columns(filters)
 	data = get_data(filters)
