@@ -30,8 +30,24 @@ def get_naming_series_name(name, fiscal=None, company_series=None):
 	return name
 
 
+# Forms that ask for the next number of a series
+COUNTER_SERIES_DOCTYPES = (
+	"Sales Order",
+	"Delivery Note",
+	"Sales Invoice",
+	"Purchase Order",
+	"Purchase Receipt",
+	"Purchase Invoice",
+	"Payment Entry",
+	"Stock Entry",
+)
+
+
 @frappe.whitelist()
 def check_counter_series(name, company_series=None, date=None):
+	if not any(frappe.has_permission(doctype, "create") for doctype in COUNTER_SERIES_DOCTYPES):
+		frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
+
 	if not date:
 		date = now_datetime().date()
 	fiscal = get_fiscal(date)
@@ -40,7 +56,7 @@ def check_counter_series(name, company_series=None, date=None):
 	if check == 0:
 		return 1
 	elif check is None:
-		frappe.db.sql(f"INSERT INTO `tabSeries` (name, current) values ('{name}', 0)")
+		frappe.db.sql("INSERT INTO `tabSeries` (name, current) values (%s, 0)", (name,))
 		return 1
 	else:
 		return int(frappe.db.get_value("Series", name, "current", order_by="name")) + 1

@@ -8,7 +8,13 @@ from frappe import _
 from frappe.utils import getdate, nowdate, date_diff, get_fullname
 from frappe.contacts.doctype.contact.contact import get_contact_details, get_default_contact
 
+ALLOWED_DOCTYPES = ("Lead", "Customer", "Quotation", "Opportunity", "Sales Order", "Sales Invoice", "Delivery Note")
+
 def execute(filters=None):
+	# the DocType becomes a table name in the queries below
+	if filters.doctype and filters.doctype not in ALLOWED_DOCTYPES:
+		frappe.throw(_("DocType {0} is not part of this report").format(frappe.bold(frappe.utils.escape_html(str(filters.doctype)))))
+
 	filters.from_date = getdate(filters.from_date or nowdate())
 	filters.to_date = getdate(filters.to_date or nowdate())
 	columns, data = [], []
@@ -63,9 +69,9 @@ def get_data(filters):
 	where_clause_ef += " and ef.link_to in (%s)" % ",".join(ref_doctypes)
 
 	if filters.user:
-		where_clause += " and co.added_by = '%s' " % filters.user
-		where_clause_for_comment+=" and co.owner = '%s' " % filters.user
-		where_clause_ef += " and ef.owner = '%s' " % filters.user
+		where_clause += " and co.added_by = %(user)s "
+		where_clause_for_comment+=" and co.owner = %(user)s "
+		where_clause_ef += " and ef.owner = %(user)s "
 
 	data_for_crm_notes = frappe.db.sql(f"""
 		SELECT
@@ -75,7 +81,7 @@ def get_data(filters):
 		WHERE
 			1=1 {where_clause}
 		ORDER BY
-			co.creation DESC""", as_dict=1)
+			co.creation DESC""", {"user": filters.user}, as_dict=1)
 
 	data_for_comments = frappe.db.sql("""
 		SELECT
@@ -84,9 +90,9 @@ def get_data(filters):
 			`tabComment` as co
 		WHERE
 			co.comment_type="Comment"
-			%s
+			{0}
 		ORDER BY
-			co.creation DESC""" % where_clause_for_comment, as_dict=1)
+			co.creation DESC""".format(where_clause_for_comment), {"user": filters.user}, as_dict=1)
 	
 	data_from_employee_fincall = []
 	if frappe.db.table_exists("Employee Fincall"):
@@ -101,7 +107,7 @@ def get_data(filters):
 			WHERE
 				1=1 {where_clause_ef} and ef.contact is not null and ef.contact != '' and ef.comment is not null and ef.comment != '' 
 			ORDER BY
-				ef.date DESC""", as_dict=1)
+				ef.date DESC""", {"user": filters.user}, as_dict=1)
 	
 	data_from_employee_fincall = []
 	if frappe.db.table_exists("Employee Fincall"):
@@ -116,7 +122,7 @@ def get_data(filters):
 			WHERE
 				1=1 {where_clause_ef} and ef.contact is not null and ef.contact != '' and ef.comment is not null and ef.comment != '' 
 			ORDER BY
-				ef.date DESC""", as_dict=1)
+				ef.date DESC""", {"user": filters.user}, as_dict=1)
 	# Combine data into a dictionary with (Ref DocType, Ref DocName) as the key
 	combined_data = {}
 	for row in data_from_employee_fincall:
@@ -187,7 +193,7 @@ def get_contact(row, filters):
 			return get_contact_details(contact_person)["contact_mobile"] or None
 			
 	else:
-		contact_mobile = frappe.db.sql(f"""select contact_mobile from `tab{party_type}` where name = '{party}'""")[0][0] or None
+		contact_mobile = frappe.db.sql(f"""select contact_mobile from `tab{party_type}` where name = %s""", (party,))[0][0] or None
 		# contact_mobile = frappe.db.get_value(party_type, party, "contact_mobile") or None
 		
 		return contact_mobile
@@ -200,8 +206,8 @@ def get_next_contact_date(row, filters):
 		next_contact_date = frappe.db.sql(f"""
 			SELECT contact_date
 			FROM `tab{party_type}`
-			WHERE name = '{party}'
-		""")[0][0] or None
+			WHERE name = %s
+		""", (party,))[0][0] or None
 		# next_contact_date = frappe.db.get_value(party_type, party, "contact_date") or None
 	except:
 		next_contact_date = None
@@ -244,7 +250,7 @@ def get_contact_display(row, filters):
 			return get_contact_details(contact_person)["contact_display"] or None
 			
 	else:
-		contact_display = frappe.db.sql(f"""select contact_display from `tab{party_type}` where name = '{party}'""")[0][0] or None
+		contact_display = frappe.db.sql(f"""select contact_display from `tab{party_type}` where name = %s""", (party,))[0][0] or None
 		# contact_display = frappe.db.get_value(party_type, party, "contact_display") or None
 		
 		return contact_display

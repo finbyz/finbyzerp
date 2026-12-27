@@ -4,6 +4,7 @@
 
 import frappe
 from frappe import _
+from frappe.desk.reportview import build_match_conditions
 from frappe.utils import flt
 
 
@@ -49,8 +50,14 @@ def get_columns():
 
 
 def get_data():
+	# this copy of the report reads with plain SQL: apply the User Permissions of the reader here
+	match_conditions = build_match_conditions("Sales Order")
+	permitted = (
+		f"and so.name in (select name from `tabSales Order` where {match_conditions})" if match_conditions else ""
+	)
+
 	sales_order_entry = frappe.db.sql(
-		"""
+		f"""
 		SELECT
 			so_item.item_code,
 			so_item.item_name,
@@ -63,12 +70,14 @@ def get_data():
 			so.company
 		FROM `tabSales Order` so, `tabSales Order Item` so_item
 		WHERE
-			so.docstatus = 1
+			so.docstatus = %(docstatus)s
 			and so.name = so_item.parent
 			and so.status not in  ("Completed","Cancelled")
+			{permitted}
 		GROUP BY
 			so.name,so_item.item_code
 		""",
+		{"docstatus": 1},
 		as_dict=1,
 	)
 

@@ -11,10 +11,12 @@ def cmp(a, b):
 	return (a > b) - (a < b)
 
 from frappe import _
-from frappe.utils import flt
+from finbyzerp.finbyzerp.report_permissions import check_company_permission
+from frappe.utils import escape_html, flt
 # import frappe
 
 def execute(filters=None):
+	check_company_permission(filters.get("company"), "Stock Ledger Entry")
 	columns, data = [], []
 	columns = [
 		{
@@ -100,6 +102,8 @@ def get_group_map(out):
 
 def get_final_out (filters, out):
 	data = []
+	company = escape_html(filters.company or "")
+	warehouse = escape_html(filters.get("warehouse") or "")
 	item_group_map = get_group_map(out)
 	for row in out:
 		if row.is_group and item_group_map.get(row.item_group):
@@ -120,31 +124,31 @@ def get_final_out (filters, out):
 		if row.is_group:
 			row.view_sle = f"""
 				<button class="btn btn-primary btn-sm primary-action" 
-					type='button' company='{filters.company}' warehouse='{filters.get("warehouse") or ''}' item-group='{row.item_group}'
+					type='button' company='{company}' warehouse='{warehouse}' item-group='{escape_html(row.item_group)}'
 					onClick='route_to_sle(this.getAttribute("company"),this.getAttribute("warehouse"),this.getAttribute("item-group"))'>View Stock Ledger</button>"""
 
 			row.view_stock_balance = f"""<button class="btn btn-primary btn-sm primary-action" 
-					type='button' company='{filters.company}' warehouse='{filters.get("warehouse") or ''}' item-group='{row.item_group}'
+					type='button' company='{company}' warehouse='{warehouse}' item-group='{escape_html(row.item_group)}'
 					onClick='route_to_stock_balance(this.getAttribute("company"),this.getAttribute("warehouse"),this.getAttribute("item-group"))'>View Stock Balance</button>"""
 
 			row.view_monthly_stock_balance = f"""<button class="btn btn-primary btn-sm primary-action" 
-					type='button' company='{filters.company}' item-group='{row.item_group}'
+					type='button' company='{company}' item-group='{escape_html(row.item_group)}'
 					onClick='route_to_monthly_stock_balance(this.getAttribute("company"),this.getAttribute("item-group"))'>View Monthly Stock Balance</button>"""
 
 		if not row.is_group:
 			row.view_sle = f"""
 				<button class="btn btn-primary btn-sm primary-action"
-					type='button' company='{filters.company}' warehouse='{filters.get("warehouse") or ''}' item-name='{row.item_code}'
+					type='button' company='{company}' warehouse='{warehouse}' item-name='{escape_html(row.item_code)}'
 					onClick='route_to_sle_item(this.getAttribute("company"),this.getAttribute("warehouse"),this.getAttribute("item-name"))'>View Stock Ledger</button>"""
 
 			row.view_stock_balance = f"""
 				<button class="btn btn-primary btn-sm primary-action" 
-					type='button' company='{filters.company}' warehouse='{filters.get("warehouse") or ''}' item-name='{row.item_code}'
+					type='button' company='{company}' warehouse='{warehouse}' item-name='{escape_html(row.item_code)}'
 					onClick='route_to_stock_balance_item(this.getAttribute("company"),this.getAttribute("warehouse"),this.getAttribute("item-name"))'>View Stock Balance</button>"""
 
 			row.view_monthly_stock_balance = f"""
 				<button class="btn btn-primary btn-sm primary-action" 
-					type='button' company='{filters.company}' item-name='{row.item_code}'
+					type='button' company='{company}' item-name='{escape_html(row.item_code)}'
 					onClick='route_to_monthly_stock_balance_item(this.getAttribute("company"),this.getAttribute("item-name"))'>View Monthly Stock Balance</button>"""
 
 	return data
@@ -183,7 +187,7 @@ def get_item_map(filters):
 	filter_warehouse = ''
 
 	if filters.get('warehouse'):
-		filter_warehouse = " and sle.warehouse = '{}'".format(filters.warehouse)
+		filter_warehouse = " and sle.warehouse = %(warehouse)s"
 
 	# Modified query to calculate from Stock Ledger Entry excluding cancelled entries
 	data = frappe.db.sql(f"""
@@ -196,7 +200,7 @@ def get_item_map(filters):
 		JOIN 
 			`tabWarehouse` as w on w.name = sle.warehouse
 		where 
-			w.company = '{filters.company}'
+			w.company = %(company)s
 			and sle.is_cancelled = 0
 			and sle.docstatus < 2
 			{filter_warehouse}
@@ -204,7 +208,7 @@ def get_item_map(filters):
 			sle.item_code
 		having
 			sum(sle.actual_qty) != 0
-	""", as_dict=1)
+	""", {"company": filters.company, "warehouse": filters.get("warehouse")}, as_dict=1)
 
 	item_map = {}
 

@@ -4,6 +4,7 @@
 import frappe
 from frappe import _, whitelist
 from frappe.model.workflow import apply_workflow
+from frappe.utils import escape_html
 
 
 def execute(filters=None):
@@ -15,7 +16,7 @@ def execute(filters=None):
 def get_data(filters):
     conditions = ''
     if filters.get("doctype"):
-        conditions += f""" and wf.document_type= '{filters.get('doctype')}'"""
+        conditions += " and wf.document_type = %(doctype)s"
 
     data = frappe.db.sql(f"""
 		SELECT 
@@ -28,7 +29,7 @@ def get_data(filters):
 			1 = 1 {conditions}
 		ORDER BY
 			wt.idx desc
-	""", as_dict=True)
+	""", {"doctype": filters.get("doctype")}, as_dict=True)
 
     workflow_map, doc_state, last_state = {}, {}, {}
 
@@ -52,22 +53,22 @@ def get_data(filters):
 			FROM
 				`tab{key}`
 			WHERE
-				docstatus !=2 and {doc_state[key]} != '{last_state[key]}'
+				docstatus !=2 and {doc_state[key]} != %s
 			ORDER BY
 				{doc_state[key]} asc
-		""", as_dict=True)
+		""", (last_state[key],), as_dict=True)
 
         for row in doc_data:
             if workflow_map.get((row.doctype_name, row.current_state)):
                 row.update(workflow_map[(row.doctype_name, row.current_state)])
 
                 row['print_doc'] = f"""<button style='margin-left:5px;border:none;color: #fff; background-color: #1581E1; padding: 3px 5px;border-radius: 5px;'
-					target="_blank" doctype='{row['doctype_name']}' docname='{row['doc_name']}'
+					target="_blank" doctype='{escape_html(row['doctype_name'])}' docname='{escape_html(str(row['doc_name']))}'
 					onClick=document_print_view(this.getAttribute('doctype'),this.getAttribute('docname'))>Print Document</button>"""
 
                 row['apply_next_state'] = f"""<button style='margin-left:5px;border:none;color: #fff; background-color: #1581E1; padding: 3px 5px;border-radius: 5px;'
-					target="_blank" state='{row['action']}' doctype='{row['doctype_name']}' docname='{row['doc_name']}'
-					onClick=apply_action(this.getAttribute('state'),this.getAttribute('doctype'),this.getAttribute('docname'))>{row['action']}</button>"""
+					target="_blank" state='{escape_html(row['action'])}' doctype='{escape_html(row['doctype_name'])}' docname='{escape_html(str(row['doc_name']))}'
+					onClick=apply_action(this.getAttribute('state'),this.getAttribute('doctype'),this.getAttribute('docname'))>{escape_html(row['action'])}</button>"""
 
                 final_data.append(row)
 

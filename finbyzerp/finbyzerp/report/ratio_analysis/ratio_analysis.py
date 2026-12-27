@@ -4,10 +4,12 @@
 import frappe
 from frappe import _
 from frappe.utils import flt
+from finbyzerp.finbyzerp.report_permissions import check_company_permission
 from erpnext.accounts.report.financial_statements import get_columns, get_data, get_period_list
 
 
 def execute(filters=None):
+	check_company_permission(filters.get("company"), "GL Entry")
 	columns, data = [], []
 
 	columns = get_columns(filters)
@@ -86,8 +88,9 @@ def get_data(filters):
 						FROM
 							`tabGL Entry`
 						WHERE
-							posting_date <= '{start_year_date}' and company = '{filters.get('company')}' and account in (select name from `tabAccount` where lft >= '{lft}' and rgt <= '{rgt}')
+							posting_date <= %(date)s and company = %(company)s and account in (select name from `tabAccount` where lft >= '{lft}' and rgt <= '{rgt}')
 				""",
+				{"date": start_year_date, "company": filters.get("company")},
 				as_dict=1,
 			):
 				closing_dict[row][filters.get('start_year')] = flt(start_year_closing[0]['closing_balance'])
@@ -101,8 +104,9 @@ def get_data(filters):
 						FROM
 							`tabGL Entry`
 						WHERE
-							posting_date <= '{end_year_date}' and company = '{filters.get('company')}' and account in (select name from `tabAccount` where lft >= '{lft}' and rgt <= '{rgt}')
+							posting_date <= %(date)s and company = %(company)s and account in (select name from `tabAccount` where lft >= '{lft}' and rgt <= '{rgt}')
 				""",
+				{"date": end_year_date, "company": filters.get("company")},
 				as_dict=1,
 			):
 				closing_dict[row][filters.get('end_year')] = flt(end_year_closing[0]['closing_balance'])

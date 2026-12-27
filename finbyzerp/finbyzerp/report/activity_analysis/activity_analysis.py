@@ -7,6 +7,11 @@ from frappe import _, msgprint
 from frappe.utils.user import get_user_fullname
 from frappe.utils import get_timespan_date_range
 
+ALLOWED_DOCTYPES = (
+	'Quotation', 'Purchase Order', 'Purchase Receipt', 'Purchase Invoice', 'Sales Order', 'Delivery Note',
+	'Sales Invoice', 'Stock Entry', 'Journal Entry', 'Payment Entry'
+)
+
 def execute(filters=None):
 	columns, data = [], []
 	filters = frappe.parse_json(filters)
@@ -15,6 +20,10 @@ def execute(filters=None):
 
 	if filters.get("doctype") == "Job Card":
 		return [],[]
+
+	# the DocType becomes a table name in the queries below
+	if filters.get("doctype") and filters.doctype not in ALLOWED_DOCTYPES:
+		frappe.throw(_("DocType {0} is not part of this report").format(frappe.bold(frappe.utils.escape_html(str(filters.doctype)))))
 
 	if filters.show_details == 1:
 		columns = get_columns_details()
@@ -64,6 +73,9 @@ def get_data_details(filters):
 
 	data = []
 	for idx,doc in enumerate(doctype):
+		# details show names and amounts, so only of documents this user can open
+		if not frappe.has_permission(doc, "read"):
+			continue
 		if doc == "Payment Entry":
 			other_fields = "party_name as 'Item Name', paid_amount as 'Amount',"
 		else:
@@ -79,9 +91,9 @@ def get_data_details(filters):
 			if doc in transaction_date:
 				date = 'transaction_date'
 
-		if filters.from_date: conditions += " and {0} >= '{1}'".format(date, filters.from_date)
-		if filters.to_date: conditions += " and {0} <= '{1}'".format(date, filters.to_date)
-		if filters.user:conditions += " and owner = '{0}'".format(filters.user)
+		if filters.from_date: conditions += " and {0} >= %(from_date)s".format(date)
+		if filters.to_date: conditions += " and {0} <= %(to_date)s".format(date)
+		if filters.user:conditions += " and owner = %(user)s"
 		
 		dt = frappe.db.sql("""
 			SELECT
@@ -92,7 +104,7 @@ def get_data_details(filters):
 				docstatus < 2
 				{conditions}
 			ORDER BY
-				modified DESC""".format(date=date, title_field=title_field, other_fields=other_fields, doc=doc, conditions=conditions), as_dict=1)
+				modified DESC""".format(date=date, title_field=title_field, other_fields=other_fields, doc=doc, conditions=conditions), filters, as_dict=1)
 
 		d = dt[:]
 		id = 0
@@ -117,7 +129,7 @@ def insert_items(data, row, doc, id):
 			FROM
 				`tab{0}`
 			WHERE
-				parent = '{1}' """.format(doc, row['ID']), as_dict=1)
+				parent = %s """.format(doc), (row['ID'],), as_dict=1)
 	else:
 		items = frappe.db.sql("""
 			SELECT
@@ -125,7 +137,7 @@ def insert_items(data, row, doc, id):
 			FROM
 				`tab{0}`
 			WHERE
-				parent = "{1}" """.format(doc, row['ID']), as_dict=1)
+				parent = %s """.format(doc), (row['ID'],), as_dict=1)
 
 	if items:
 		row["Item Name"] = items[0]["Item Name"]
@@ -214,9 +226,9 @@ def get_data(filters):
 			if doc in transaction_date:
 				date = 'transaction_date'
 
-		if filters.from_date: conditions += " and {0} >= '{1}'".format(date, filters.from_date)
-		if filters.to_date: conditions += " and {0} <= '{1}'".format(date, filters.to_date)
-		if filters.user:conditions += " and owner = '{0}'".format(filters.user)
+		if filters.from_date: conditions += " and {0} >= %(from_date)s".format(date)
+		if filters.to_date: conditions += " and {0} <= %(to_date)s".format(date)
+		if filters.user:conditions += " and owner = %(user)s"
 		dt = frappe.db.sql("""
 			SELECT
 				owner as owner, count(name) as total_entries
@@ -229,7 +241,7 @@ def get_data(filters):
 				{group_by_field}
 			ORDER BY
 				modified DESC
-		""".format(doc=doc, conditions=conditions,group_by_field='owner'), as_dict=1)
+		""".format(doc=doc, conditions=conditions,group_by_field='owner'), filters, as_dict=1)
 		
 		dt_map = {}
 		user_tuple = '('
@@ -251,9 +263,9 @@ def get_data(filters):
 				if doc in transaction_date:
 					date = 'p.transaction_date'
 
-			if filters.from_date: conditions += " and {0} >= '{1}'".format(date, filters.from_date)
-			if filters.to_date: conditions += " and {0} <= '{1}'".format(date, filters.to_date)
-			if filters.user:conditions += " and p.owner = '{0}'".format(filters.user)
+			if filters.from_date: conditions += " and {0} >= %(from_date)s".format(date)
+			if filters.to_date: conditions += " and {0} <= %(to_date)s".format(date)
+			if filters.user:conditions += " and p.owner = %(user)s"
 			if doc not in ["Payment Entry"]:
 				items = frappe.db.sql("""
 					select child.owner,count(child.name) as total_items
@@ -262,7 +274,7 @@ def get_data(filters):
 					where child.docstatus < 2 {}
 					group by child.owner
 					ORDER BY child.modified desc
-				""".format(child_doctype_list[idx],doc,conditions),as_dict=1)
+				""".format(child_doctype_list[idx],doc,conditions), filters, as_dict=1)
 
 # Below Code is for Merge Multiple owners with its keys and values 
 # Example: items = [{"admin":{"total_entries":5,"total_items":10}},

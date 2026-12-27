@@ -5,9 +5,11 @@ from __future__ import unicode_literals
 import frappe
 from frappe import _
 from frappe.utils import flt
+from finbyzerp.finbyzerp.report_permissions import check_company_permission
 # import frappe
 
 def execute(filters):
+	check_company_permission(filters.get("company"), "Stock Ledger Entry")
 	from_date = filters.get('from_date')
 	to_date = filters.get('to_date')
 	columns = get_columns()
@@ -59,8 +61,9 @@ def get_sle_value(filters):
 
 	if filters.get("account"):
 		warehouse_list = frappe.db.get_all("Warehouse",{"account":filters.get("account")}, pluck= "name")
-		warehouse_placeholder = ', '.join(f"'{i}'" for i in warehouse_list)
-		conditions += """ and sle.warehouse in (%s)""" % warehouse_placeholder
+		if not warehouse_list:
+			return []
+		conditions += " and sle.warehouse in (%s)" % ", ".join(frappe.db.escape(i) for i in warehouse_list)
 
 	return frappe.db.sql("""
 			select

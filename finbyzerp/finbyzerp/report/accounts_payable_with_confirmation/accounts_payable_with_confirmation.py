@@ -6,6 +6,7 @@ from collections import OrderedDict
 
 import frappe
 from frappe import _, scrub
+from finbyzerp.finbyzerp.report_permissions import check_company_permission
 from frappe.utils import cint, cstr, flt, getdate, nowdate
 from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 
@@ -73,6 +74,7 @@ class ReceivablePayableReport(object):
 	def set_defaults(self):
 		if not self.filters.get("company"):
 			self.filters.company = frappe.db.get_single_value("Global Defaults", "default_company")
+		check_company_permission(self.filters.company, "GL Entry")
 		self.company_currency = frappe.get_cached_value(
 			"Company", self.filters.get("company"), "default_currency"
 		)
@@ -1141,6 +1143,8 @@ def make_payment_entry(doctype, docname):
 
 	if (not payment_entry_map.get(docname) or payment_entry_map.get(docname) <= frappe.db.get_value(doctype, docname, "rounded_total")) :
 		if frappe.db.get_value(doctype, docname, "on_hold") == 1:
+			# taking an invoice off hold is a change to the invoice
+			frappe.has_permission(doctype, "write", docname, throw=True)
 			frappe.db.set_value(doctype, docname, "on_hold", 0, update_modified = False)
 		doc = get_payment_entry(doctype, docname)
 		doc.reference_no = "UTR :"

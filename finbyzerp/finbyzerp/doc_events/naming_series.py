@@ -25,7 +25,8 @@ def before_naming(self, method):
         if not self.get("company_series"):
             self.company_series = None
 
-        if self.get("series_value"):
+        # only forms that really have the field: anyone can send extra keys in an insert call
+        if self.get("series_value") and self.meta.has_field("series_value"):
             if self.series_value > 0:
                 name = get_naming_series_name(
                     self.naming_series, fiscal, self.company_series
@@ -35,10 +36,11 @@ def before_naming(self, method):
                     pass
                 elif not check:
                     frappe.db.sql(
-                        f"INSERT INTO `tabSeries` (name, current) VALUES ('{name}', 0)"
+                        "INSERT INTO `tabSeries` (name, current) VALUES (%s, 0)", (name,)
                     )
 
                 frappe.db.sql(
-                    f"UPDATE `tabSeries` SET current = {cint(self.series_value) - 1} WHERE name = '{name}'"
+                    "UPDATE `tabSeries` SET current = %s WHERE name = %s",
+                    (cint(self.series_value) - 1, name),
                 )
 

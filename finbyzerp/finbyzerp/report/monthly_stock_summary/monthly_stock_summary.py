@@ -4,12 +4,14 @@
 from __future__ import unicode_literals
 from fileinput import close
 import frappe
+from finbyzerp.finbyzerp.report_permissions import check_company_permission
 from frappe.utils import getdate
 from dateutil.relativedelta import relativedelta
 
 from itertools import zip_longest
 
 def execute(filters=None):
+	check_company_permission(filters.get("company"), "Stock Ledger Entry")
 	columns, data = [], []
 	columns = [
 		{

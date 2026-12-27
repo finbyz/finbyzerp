@@ -10,9 +10,16 @@ def unallocate_payment(child_doc_name,parent_doc_name,reference_doctype,referenc
 	frappe.has_permission("Payment Entry", "write", parent_doc_name, throw=True)
 	if reference_doctype in ['Sales Invoice','Purchase Invoice']:
 		doc = frappe.get_doc("Payment Entry",parent_doc_name)
+		if not any(
+			row.name == child_doc_name
+			and row.reference_doctype == reference_doctype
+			and row.reference_name == reference_name
+			for row in doc.references
+		):
+			frappe.throw(frappe._("This reference does not belong to Payment Entry {0}").format(doc.name))
 		gl_map = doc.build_gl_map()
 		create_payment_ledger_entry(gl_map, cancel = 1, adv_adj = adv_adj)
-		frappe.db.sql(f"delete from `tabPayment Entry Reference` where name = '{child_doc_name}'")
+		frappe.db.delete("Payment Entry Reference", {"name": child_doc_name, "parent": doc.name})
 		doc = frappe.get_doc("Payment Entry",parent_doc_name)
 		doc.set_amounts()
 		doc.db_update()

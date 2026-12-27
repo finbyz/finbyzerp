@@ -563,12 +563,12 @@ def get_data_with_opening_closing(filters, account_details, accounting_dimension
 
 def get_sales_purchase_invoice_data(filters):
     conditions = "gle.is_cancelled = 0"
-    conditions += f" AND gle.`posting_date` >= '{filters.from_date}'"
-    conditions += f" AND gle.`posting_date` <= '{filters.to_date}'"
-    conditions += f" AND gle.`party_type` = '{filters.party_type}'" if filters.get("party_type") else f" AND gle.`party_type` in ('Customer', 'Supplier')"
-    conditions += " AND gle.`party` in {}".format("(" + ", ".join([f'"{l}"' for l in filters.get("party")]) + ")") if filters.get("party") else ""
+    conditions += " AND gle.`posting_date` >= %(from_date)s"
+    conditions += " AND gle.`posting_date` <= %(to_date)s"
+    conditions += " AND gle.`party_type` = %(party_type)s" if filters.get("party_type") else " AND gle.`party_type` in ('Customer', 'Supplier')"
+    conditions += " AND gle.`party` in %(party)s" if filters.get("party") else ""
     if filters.get("voucher_no"):
-        conditions += f"AND gle.voucher_no = '{filters.get('voucher_no')}'"
+        conditions += " AND gle.voucher_no = %(voucher_no)s"
     pi_data = frappe.db.sql(
         f"""
 		SELECT 
@@ -581,6 +581,7 @@ def get_sales_purchase_invoice_data(filters):
 		WHERE
 			{conditions} AND gle.voucher_type = 'Purchase Invoice'
 	""",
+        filters,
         as_dict=True,
     )
 
@@ -596,6 +597,7 @@ def get_sales_purchase_invoice_data(filters):
 		WHERE
 			{conditions} AND gle.voucher_type = 'Sales Invoice'
 	""",
+        filters,
         as_dict=True,
     )
 
@@ -609,6 +611,7 @@ def get_sales_purchase_invoice_data(filters):
 		WHERE
 			{conditions} AND gle.voucher_type = 'Sales Invoice'
 	""",
+        filters,
         as_dict=True,
     )
 
@@ -622,6 +625,7 @@ def get_sales_purchase_invoice_data(filters):
 		WHERE
 			{conditions} AND gle.voucher_type = 'Purchase Invoice'
 	""",
+        filters,
         as_dict=True,
     )
 

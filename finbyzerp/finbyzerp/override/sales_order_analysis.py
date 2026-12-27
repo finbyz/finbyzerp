@@ -6,6 +6,7 @@ from collections import OrderedDict
 
 import frappe
 from frappe import _, qb
+from frappe.desk.reportview import build_match_conditions
 from frappe.query_builder import CustomFunction
 from frappe.query_builder.functions import Max
 from frappe.utils import date_diff, flt, getdate
@@ -52,6 +53,11 @@ def get_conditions(filters):
 
 	if filters.get("status"):
 		conditions += " and so.status in %(status)s"
+
+	# this copy of the report reads with plain SQL: apply the User Permissions of the reader here
+	match_conditions = build_match_conditions("Sales Order")
+	if match_conditions:
+		conditions += f" and so.name in (select name from `tabSales Order` where {match_conditions})"
 
 	return conditions
 

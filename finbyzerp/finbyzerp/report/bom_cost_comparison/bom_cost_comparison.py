@@ -28,6 +28,11 @@ def execute(filters=None):
 		if from_date > to_date:
 			frappe.throw(_("From Date cannot be less than To Date"))
 
+	filters = frappe._dict(filters)
+	# values used by all queries of this report
+	filters.creation_before = frappe.utils.add_days(to_date, 1)
+	filters.today = frappe.utils.today()
+
 	columns = get_columns(filters)
 	data = get_data(filters)
 
@@ -56,10 +61,9 @@ def get_columns(filters):
 def column_query(filters):
 	conditions = ''
 	if not filters.get('bom'):
-		conditions += f"and item = '{filters.get('item')}' and creation >= '{filters.get('from_date')}' and creation < '{frappe.utils.add_days(filters.get('to_date'), 1)}'"
+		conditions += "and item = %(item)s and creation >= %(from_date)s and creation < %(creation_before)s"
 	else:
-		conditions += " and name in {} ".format(
-			"(" + ", ".join([f'"{l}"' for l in filters.get("bom")]) + ")")
+		conditions += " and name in %(bom)s "
 	
 	# Getting dynamic column name
 	column = frappe.db.sql(f"""
@@ -68,7 +72,7 @@ def column_query(filters):
 		WHERE
 			docstatus = 1
 			{conditions}
-		""")
+		""", filters)
 	return column
 
 
@@ -76,18 +80,17 @@ def get_data(filters):
 	# adding where condition according to filters
 	condition = ''
 	if not filters.get('bom'):
-		condition += f"and bom.item = '{filters.get('item')}' and bom.creation >= '{filters.get('from_date')}' and bom.creation < '{frappe.utils.add_days(filters.get('to_date'), 1)}'"
+		condition += "and bom.item = %(item)s and bom.creation >= %(from_date)s and bom.creation < %(creation_before)s"
 	else:
-		condition += " and bom.name in {} ".format(
-			"(" + ", ".join([f'"{l}"' for l in filters.get("bom")]) + ")")
+		condition += " and bom.name in %(bom)s "
 	
 	item_price_map={}
 	item_price_data=frappe.db.sql(f"""
 		select price_list_rate, item_code 
 		from `tabItem Price`
-		where price_list = '{filters.get('price_list')}' and valid_from between '{filters.get('from_date')}' and '{frappe.utils.today()}'
+		where price_list = %(price_list)s and valid_from between %(from_date)s and %(today)s
 		order by valid_from
-	""",as_dict=1)
+	""", filters, as_dict=1)
 
 	for row in item_price_data:
 		item_price_map[row.item_code] = row.price_list_rate
@@ -99,11 +102,11 @@ def get_data(filters):
 		FROM
 			`tabBOM Item` as bom_item
 			LEFT JOIN `tabBOM` as bom ON bom_item.parent = bom.name
-			LEFT JOIN `tabItem Price` as ip ON ip.item_code = bom_item.item_code and ip.price_list = '{filters.get('price_list')}' and ip.valid_from between '{filters.get('from_date')}' and '{frappe.utils.today()}'
+			LEFT JOIN `tabItem Price` as ip ON ip.item_code = bom_item.item_code and ip.price_list = %(price_list)s and ip.valid_from between %(from_date)s and %(today)s
 		WHERE 
 			bom.docstatus = 1 {condition}
 		GROUP BY bom.name, bom_item.item_code
-		""", as_dict=1)
+		""", filters, as_dict=1)
 
 	item_code_dict = {}
 	unit_material_dict = {}
@@ -144,10 +147,9 @@ def get_data(filters):
 
 	additional_conditions = ''
 	if not filters.get('bom'):
-		additional_conditions += f"and item = '{filters.get('item')}' and creation >= '{filters.get('from_date')}' and creation < '{frappe.utils.add_days(filters.get('to_date'), 1)}'"
+		additional_conditions += "and item = %(item)s and creation >= %(from_date)s and creation < %(creation_before)s"
 	else:
-		additional_conditions += " and name in {} ".format(
-			"(" + ", ".join([f'"{l}"' for l in filters.get("bom")]) + ")")
+		additional_conditions += " and name in %(bom)s "
 
 	additional_data = frappe.db.sql(f"""
 			SELECT
@@ -155,7 +157,7 @@ def get_data(filters):
 			FROM
 				`tabBOM`
 			WHERE docstatus = 1 {additional_conditions}
-		""", as_dict=1)
+		""", filters, as_dict=1)
 
 	material_dict = {"raw_material": "Raw Material Cost"}
 	operational_dict = {"raw_material": "Per Unit Operational_cost"}
