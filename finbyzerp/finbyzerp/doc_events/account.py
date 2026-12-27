@@ -8,6 +8,8 @@ from frappe.utils import getdate, cstr, flt, date_diff, cint, get_link_to_form
 def get_gl_data(from_date,to_date,company,account, get_opening_closing_data=1):
     # Opening Balance
     frappe.has_permission("Account", "read", account, throw=True)
+    # Sales and Purchase Users can read the account list, but not its balances
+    frappe.has_permission("GL Entry", "read", throw=True)
     gl_opening_entries = frappe.db.sql("""
         select sum(debit-credit) as balance
         from `tabGL Entry`
