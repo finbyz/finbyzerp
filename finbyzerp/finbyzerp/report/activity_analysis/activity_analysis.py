@@ -73,6 +73,9 @@ def get_data_details(filters):
 
 	data = []
 	for idx,doc in enumerate(doctype):
+		# details show names and amounts, so only of documents this user can open
+		if not frappe.has_permission(doc, "read"):
+			continue
 		if doc == "Payment Entry":
 			other_fields = "party_name as 'Item Name', paid_amount as 'Amount',"
 		else:
