@@ -1141,6 +1141,8 @@ def make_payment_entry(doctype, docname):
 
 	if (not payment_entry_map.get(docname) or payment_entry_map.get(docname) <= frappe.db.get_value(doctype, docname, "rounded_total")) :
 		if frappe.db.get_value(doctype, docname, "on_hold") == 1:
+			# taking an invoice off hold is a change to the invoice
+			frappe.has_permission(doctype, "write", docname, throw=True)
 			frappe.db.set_value(doctype, docname, "on_hold", 0, update_modified = False)
 		doc = get_payment_entry(doctype, docname)
 		doc.reference_no = "UTR :"
