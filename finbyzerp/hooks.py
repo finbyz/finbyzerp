@@ -2,17 +2,6 @@
 # Imports
 
 from __future__ import unicode_literals
-from erpnext.selling.report.pending_so_items_for_purchase_request import (
-    pending_so_items_for_purchase_request,
-)
-from erpnext.selling.report.sales_order_analysis import sales_order_analysis
-from finbyzerp.finbyzerp.override.pending_so_items_for_purchase_request import (
-    execute as pending_so_items_for_purchase_request_execute,
-)
-from finbyzerp.finbyzerp.override.sales_order_analysis import (
-    execute as sales_order_analysis_execute,
-)
-
 from . import __version__ as app_version
 
 app_name = "finbyzerp"
@@ -147,14 +136,3 @@ scheduler_events = {
 		]
 	},
 }
-
-
-
-
-# Report
-sales_order_analysis.execute = sales_order_analysis_execute
-pending_so_items_for_purchase_request.execute = pending_so_items_for_purchase_request_execute
-
-# NewV16: make sure the monkey patches in this file are applied in every worker process
-before_request = ["finbyzerp.ensure_monkey_patches"]
-before_job = ["finbyzerp.ensure_monkey_patches"]
