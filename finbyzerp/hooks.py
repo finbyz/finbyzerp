@@ -34,9 +34,6 @@ website_context = {
     "splash_image": "/assets/finbyzerp/images/FinbyzLogo.svg",
 }
 
-# doctype_list_js = {
-#     "Batch": "public/js/doctype_js/batch_list.js",
-# }
 fixtures = [
     {
         "dt": "Custom Field",
