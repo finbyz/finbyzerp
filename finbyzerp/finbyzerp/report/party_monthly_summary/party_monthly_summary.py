@@ -6,7 +6,7 @@ from fileinput import close
 from multiprocessing import Condition
 from dataclasses_json import config
 import frappe
-from frappe.utils import getdate
+from frappe.utils import escape_html, getdate
 from dateutil.relativedelta import relativedelta
 
 from itertools import zip_longest
@@ -76,12 +76,14 @@ def get_data(filters):
 
 	conditions = ""
 
-	conditions += f" and company = '{filters.get('company')}'"
-	conditions += f" and party_type = '{filters.get('party_type')}'"
-	conditions += f" and party = '{filters.get('party')}'"
+	conditions += " and company = %(company)s"
+	conditions += " and party_type = %(party_type)s"
+	conditions += " and party = %(party)s"
 	conditions += f" and is_cancelled = 0"
 	if filters.get("cost_center"):
-		conditions += f" and cost_center = '{filters.get('cost_center')}'"
+		conditions += " and cost_center = %(cost_center)s"
+
+	values = {key: filters.get(key) for key in ("company", "party_type", "party", "cost_center", "from_date")}
 
 	opening_data = frappe.db.sql(f"""
 		SELECT
@@ -89,25 +91,26 @@ def get_data(filters):
 		FROM
 			`tabGL Entry`
 		WHERE
-			(posting_date < '{filters.get('from_date')}' or is_opening = 'Yes')
+			(posting_date < %(from_date)s or is_opening = 'Yes')
 		{conditions}
-	""", as_dict =1)
+	""", values, as_dict =1)
 
 	party_data = []
 	closing_data = []
 	
 	for month, date in result.items():
+		values.update(month=month, period_start=str(date[0]), period_end=str(date[1]))
 		party_details = frappe.db.sql(f"""
 			SELECT 
 				IFNULL(IF(is_opening = "YES", 0, sum(credit)),0) as credit, IFNULL(IF(is_opening = "YES", 0,SUM(debit)), 0) as debit
 			FROM
 				`tabGL Entry`
 			WHERE
-				posting_date >= '{date[0]}' and posting_date <= '{date[1]}'
+				posting_date >= %(period_start)s and posting_date <= %(period_end)s
 				{conditions}
 			GROUP BY
 				party
-		""", as_dict = 1)
+		""", values, as_dict = 1)
 
 		if party_details:
 			party_data.append(party_details)
@@ -116,13 +119,13 @@ def get_data(filters):
 
 		closing_details = frappe.db.sql(f"""
 			SELECT
-				IFNULL(SUM(debit - credit), 0) as closing_balance, '{month}' as month, '{date[0]}' as from_date, '{date[1]}' as to_date
+				IFNULL(SUM(debit - credit), 0) as closing_balance, %(month)s as month, %(period_start)s as from_date, %(period_end)s as to_date
 			FROM
 				`tabGL Entry`
 			WHERE
-				posting_date <= '{date[1]}'
+				posting_date <= %(period_end)s
 				{conditions}
-		""", as_dict =1)
+		""", values, as_dict =1)
 
 		if closing_details:
 			closing_data.append(closing_details)
@@ -141,11 +144,14 @@ def get_data(filters):
 
 	data += [{**u, **v } for u, v in zip_longest(party_data_list, closing_data_list, fillvalue={})]
 
+	company, party_type, party, cost_center = (
+		escape_html(str(filters.get(key))) for key in ("company", "party_type", "party", "cost_center")
+	)
 	for row in data:
 		if row.get('month') != "Opening":
 			row['general_ledger'] = f"""<button style='margin-left:5px;border:none;color: #fff; background-color: #1581E1; padding: 3px 5px;border-radius: 5px;'
-				target="_blank" company = '{filters.get('company')}' from_date = '{row.get('from_date')}' to_date = '{row.get('to_date')}' party_type = '{filters.get('party_type')}'
-				party = '{filters.get('party')}' cost_center = '{filters.get('cost_center')}'
+				target="_blank" company = '{company}' from_date = '{row.get('from_date')}' to_date = '{row.get('to_date')}' party_type = '{party_type}'
+				party = '{party}' cost_center = '{cost_center}'
 				onClick=open_general_ledger(this.getAttribute('company'),this.getAttribute('from_date'),this.getAttribute('to_date'),this.getAttribute('party_type'),this.getAttribute('party'),this.getAttribute('cost_center'))>View General Ledger</button>"""
 
 	return data
