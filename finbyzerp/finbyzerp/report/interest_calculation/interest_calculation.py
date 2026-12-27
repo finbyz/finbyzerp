@@ -38,14 +38,14 @@ def get_interest_amount(filters,account):
 				account=account,
 				get_opening_closing_data=1
 			)
-	closing_details = frappe.db.sql(f"""
+	closing_details = frappe.db.sql("""
 			SELECT
 				IFNULL(SUM(debit - credit), 0) as closing_balance
 			FROM
 				`tabGL Entry`
 			WHERE
-				posting_date <= '{filters.get('to_date')}' and account ='{account}' and is_cancelled=0
-		""")[0][0] or 0
+				posting_date <= %s and account = %s and is_cancelled=0
+		""", (filters.get('to_date'), account))[0][0] or 0
 	data={'interest_amount':0.0,'interest_days':0,"account":account,'opening_bal':0,'interest_rate':interest_rate,"closing_bal":closing_details}
 	if gl_data:
 		data['opening_bal'] = gl_data[0]['balance']
