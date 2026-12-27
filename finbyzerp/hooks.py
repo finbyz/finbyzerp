@@ -111,7 +111,6 @@ override_doctype_class = {
     "Custom Field": "finbyzerp.finbyzerp.override.doctype.custom_field.CustomFieldOverride",
     "Document Naming Settings": "finbyzerp.finbyzerp.override.doctype.document_naming_settings.DocumentNamingSettings",
     "Opening Invoice Creation Tool": "finbyzerp.finbyzerp.override.doctype.opening_invoice_creation_tool.OpeningInvoiceCreationTool",
-    "Address": "finbyzerp.finbyzerp.override.doctype.address.Address",
 }
 
 # Override Doctype Dashboards

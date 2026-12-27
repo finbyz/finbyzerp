@@ -1,3 +1,4 @@
 finbyzerp.patches.gst_settings
 finbyzerp.patches.navbar_setting
 finbyzerp.patches.add_index_comments
+finbyzerp.patches.delete_unused_custom_fields
