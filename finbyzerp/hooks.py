@@ -129,7 +129,6 @@ override_doctype_class = {
 override_doctype_dashboards = {
     "Lead": "finbyzerp.finbyzerp.override.override_doctype_dashboards.lead.get_data",
     "Customer": "finbyzerp.finbyzerp.override.override_doctype_dashboards.customer.get_data",
-    "Opportunity": "finbyzerp.finbyzerp.override.override_doctype_dashboards.opportunity.get_data",
 }
 
 override_whitelisted_methods = {
