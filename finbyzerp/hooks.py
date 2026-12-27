@@ -108,7 +108,6 @@ doc_events = {
 # Override Doctype Class
 override_doctype_class = {
     "Customize Form": "finbyzerp.finbyzerp.override.doctype.customize_form.CustomizeForm",
-    "Custom Field": "finbyzerp.finbyzerp.override.doctype.custom_field.CustomFieldOverride",
     "Document Naming Settings": "finbyzerp.finbyzerp.override.doctype.document_naming_settings.DocumentNamingSettings",
     "Opening Invoice Creation Tool": "finbyzerp.finbyzerp.override.doctype.opening_invoice_creation_tool.OpeningInvoiceCreationTool",
 }
