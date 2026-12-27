@@ -77,24 +77,22 @@ def tcs_deduction(self):
         """
         select sum(paid_amount)
         from `tabPayment Entry`
-        where docstatus = 1 and party = "{}" and company ="{}" and posting_date between '{}' AND '{}'
+        where docstatus = 1 and party = %s and company = %s and posting_date between %s AND %s
         group by party
         order by posting_date
-    """.format(
-            self.customer, self.company, fiscal_start_date, fiscal_end_date
-        )
+    """,
+        (self.customer, self.company, fiscal_start_date, fiscal_end_date),
     )
 
     invoice_query = frappe.db.sql(
         """
         select sum(grand_total)
         from `tabSales Invoice`
-        where docstatus = 1 and customer = "{}" and company ="{}" and posting_date between '{}' AND '{}'
+        where docstatus = 1 and customer = %s and company = %s and posting_date between %s AND %s
         group by customer
         order by posting_date
-    """.format(
-            self.customer, self.company, fiscal_start_date, fiscal_end_date
-        )
+    """,
+        (self.customer, self.company, fiscal_start_date, fiscal_end_date),
     )
 
     if payment_query:
