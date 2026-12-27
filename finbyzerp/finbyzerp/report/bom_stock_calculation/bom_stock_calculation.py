@@ -95,9 +95,9 @@ def get_bom_stock(filters):
 				{conditions}
 
 			WHERE
-				bom_item.parent = '{bom}' and bom_item.parenttype='BOM'
+				bom_item.parent = %(bom)s and bom_item.parenttype='BOM'
 
-			GROUP BY bom_item.item_code""".format(qty_field=qty_field, table=table, conditions=conditions, bom=bom), as_dict=1)
+			GROUP BY bom_item.item_code""".format(qty_field=qty_field, table=table, conditions=conditions), {"bom": bom}, as_dict=1)
 
 def get_manufacturer_records():
 	details = frappe.get_list('Item Manufacturer', fields = ["manufacturer", "manufacturer_part_no, parent"])
