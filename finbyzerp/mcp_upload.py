@@ -72,8 +72,10 @@ def prepare(doctype: str, docname: str | int, file_name: str, is_private: int = 
 def describe() -> dict:
     """What the page shows before a file is picked: an address can be passed on, so the person must see who gets the file."""
     place = _place(_token())
+    name = frappe.db.get_value("User", place["user"], "full_name")
     return {
-        "asked_by": frappe.db.get_value("User", place["user"], "full_name") or place["user"],
+        # people can change their own name, not their login
+        "asked_by": f"{name} ({place['user']})" if name else place["user"],
         "record": f"{_(place['doctype'])} {place['docname']}",
         "is_private": place["is_private"],
         "max_mb": _max_bytes() // (1024 * 1024),

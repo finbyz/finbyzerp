@@ -24,7 +24,7 @@
 	<h1>{{ _("Upload a file") }}</h1>
 	<form id="form" hidden>
 		<p>{{ _("Asked by") }} <b id="asked_by"></b><br>{{ _("Goes to") }} <b id="record"></b></p>
-		<p>{{ _("Only go on if you know why this file is needed. The person above can open it.") }} <span id="public" hidden>{{ _("It will be public: anyone with its link can open it.") }}</span></p>
+		<p>{{ _("Only go on if you know why this file is needed. The person above and everybody who can open this record will see it.") }} <span id="public" hidden>{{ _("It will be public: anyone with its link can open it.") }}</span></p>
 		<input type="file" id="file" aria-label="{{ _('File') }}" required>
 		<button id="send">{{ _("Upload") }}</button>
 	</form>

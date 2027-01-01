@@ -95,7 +95,7 @@ class TestMCPUpload(unittest.TestCase):
         frappe.local.request_ip = "127.0.0.1"
         with patch("frappe.rate_limiter.frappe.cache.incrby", return_value=1):
             place = mcp_upload.describe()
-        self.assertEqual(place["asked_by"], "Upload Test")
+        self.assertEqual(place["asked_by"], f"Upload Test ({USER})")
         self.assertIn(self.mine, place["record"])
         self.send(token)  # looking does not use it up
 
@@ -161,6 +161,11 @@ class TestMCPUpload(unittest.TestCase):
         doc = frappe.get_doc("File", answer["file"])
         self.assertEqual((doc.attached_to_name, doc.is_private), (self.mine, 1))
         self.assertTrue(doc.file_name.startswith("picked"))
+
+    def test_number_as_id(self):
+        with patch.object(frappe.db, "exists", return_value=True), patch.object(mcp_upload, "check_write_permission"):
+            token = self.token(docname=12)
+        self.assertEqual(mcp_upload._place(token)["docname"], "12")
 
     def test_file_name(self):
         for name in ("", "  ", ".env", "a/"):
