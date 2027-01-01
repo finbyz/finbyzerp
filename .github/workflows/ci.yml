@@ -32,13 +32,13 @@ jobs:
       - name: Get changed files
         id: changed-files
         run: |
-          echo "changed_files=$(git diff --name-only ${{ github.event.before }} ${{ github.sha }} | grep '\.py$' || true)" >> $GITHUB_ENV
+          echo "changed_files=$(git diff --name-only ${{ github.event.before }} ${{ github.sha }} | grep '\.py$' | tr '\n' ' ' || true)" >> $GITHUB_ENV
 
       - name: Run Semgrep rules on changed files
         if: env.changed_files != ''
         run: |
           pip install semgrep
-          semgrep ci --config ./frappe-semgrep-rules/rules --config r/python.lang.correctness --include $changed_files
+          semgrep ci --config ./frappe-semgrep-rules/rules --config r/python.lang.correctness $(printf -- '--include %s ' $changed_files)
 
   deps-vulnerable-check:
     name: 'Vulnerable Dependency Check'
@@ -68,7 +68,7 @@ jobs:
       - name: Get changed files
         id: changed-files
         run: |
-          echo "changed_files=$(git diff --name-only ${{ github.event.before }} ${{ github.sha }} | grep -E 'requirements.txt|pyproject.toml|setup.py' || true)" >> $GITHUB_ENV
+          echo "changed_files=$(git diff --name-only ${{ github.event.before }} ${{ github.sha }} | grep -E 'requirements.txt|pyproject.toml|setup.py' | tr '\n' ' ' || true)" >> $GITHUB_ENV
 
       - name: Install and run pip-audit on changed files
         if: env.changed_files != ''

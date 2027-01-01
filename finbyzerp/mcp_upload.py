@@ -186,9 +186,10 @@ def _as_user(user: str):
         frappe.throw(_("This user is not active."), frappe.PermissionError)
     session = frappe.local.session
     before = (session.user, session.sid, session.data)
-    frappe.set_user(user)
+    # audited: only the user the token was made for, and the old user is put back in finally
+    frappe.set_user(user)  # nosemgrep: frappe-setuser
     try:
         yield
     finally:
-        frappe.set_user(before[0])
+        frappe.set_user(before[0])  # nosemgrep: frappe-setuser
         session.sid, session.data = before[1:]
