@@ -85,6 +85,26 @@ class TestMCPUpload(unittest.TestCase):
         self.assertTrue(doc.file_name.startswith("quote"))
         self.assertEqual(doc.get_content(encodings=[]), PDF)
 
+    def test_public_only_when_asked(self):
+        self.assertEqual(self.send(self.token(is_private=0))["is_private"], 0)
+
+    def test_page_shows_who_asked_and_where_it_goes(self):
+        token = self.token()
+        frappe.set_user("Guest")
+        set_request(method="POST", path="/", headers={mcp_upload.TOKEN_HEADER: token})
+        frappe.local.request_ip = "127.0.0.1"
+        with patch("frappe.rate_limiter.frappe.cache.incrby", return_value=1):
+            place = mcp_upload.describe()
+        self.assertEqual(place["asked_by"], "Upload Test")
+        self.assertIn(self.mine, place["record"])
+        self.send(token)  # looking does not use it up
+
+    def test_user_without_desk_sends_documents_only(self):
+        token, page = self.token(file_name="page.html"), self.token()
+        with patch("frappe.core.doctype.user.user.User.has_desk_access", return_value=False):
+            self.assertRaises(frappe.ValidationError, self.send, token)
+            self.send(page)
+
     def test_address_takes_one_file(self):
         token = self.token()
         self.send(token)
@@ -93,7 +113,7 @@ class TestMCPUpload(unittest.TestCase):
     def test_failed_upload_can_be_tried_again(self):
         token = self.token()
         self.assertRaises(frappe.ValidationError, self.send, token, b"")
-        with patch.object(mcp_upload, "upload_file", side_effect=frappe.ValidationError):
+        with patch.object(mcp_upload, "_attach", side_effect=frappe.ValidationError):
             self.assertRaises(frappe.ValidationError, self.send, token)
         self.assertEqual(frappe.session.user, "Guest")
         self.send(token)

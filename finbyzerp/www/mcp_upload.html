@@ -22,8 +22,9 @@
 <body>
 <main>
 	<h1>{{ _("Upload a file") }}</h1>
-	<p>{{ _("Claude will attach it to the record you asked for.") }}</p>
-	<form id="form">
+	<form id="form" hidden>
+		<p>{{ _("Asked by") }} <b id="asked_by"></b><br>{{ _("Goes to") }} <b id="record"></b></p>
+		<p>{{ _("Only go on if you know why this file is needed. The person above can open it.") }} <span id="public" hidden>{{ _("It will be public: anyone with its link can open it.") }}</span></p>
 		<input type="file" id="file" aria-label="{{ _('File') }}" required>
 		<button id="send">{{ _("Upload") }}</button>
 	</form>
@@ -49,24 +50,47 @@
 		}
 	}
 
+	// without cookies: the token alone decides, also when somebody else is signed in here
+	async function call(method, body) {
+		const response = await fetch("/api/method/finbyzerp.mcp_upload." + method, {
+			method: "POST",
+			credentials: "omit",
+			headers: { "X-Upload-Token": token, "Accept": "application/json" },
+			body,
+		});
+		const answer = await response.json().catch(() => ({}));
+		if (!response.ok) throw new Error(reason(answer));
+		return answer.message;
+	}
+
+	let max_mb;
+	async function open_form() {
+		try {
+			const place = await call("describe");
+			document.getElementById("asked_by").textContent = place.asked_by;
+			document.getElementById("record").textContent = place.record;
+			document.getElementById("public").hidden = Boolean(place.is_private);
+			max_mb = place.max_mb;
+			form.hidden = false;
+		} catch (error) {
+			show(error.message, true);
+		}
+	}
+
 	form.addEventListener("submit", async (event) => {
 		event.preventDefault();
 		const file = document.getElementById("file").files[0];
+		if (file.size > max_mb * 1024 * 1024) {
+			show({{ _("The file is too large. The most is {0} MB.") | tojson }}.replace("{0}", max_mb), true);
+			return;
+		}
 		const data = new FormData();
 		data.append("file", file);
 		data.append("file_name", file.name);
 		button.disabled = true;
 		show({{ _("Uploading...") | tojson }});
 		try {
-			// without cookies: the token alone decides, also when somebody else is signed in here
-			const response = await fetch("/api/method/finbyzerp.mcp_upload.upload", {
-				method: "POST",
-				credentials: "omit",
-				headers: { "X-Upload-Token": token, "Accept": "application/json" },
-				body: data,
-			});
-			const answer = await response.json().catch(() => ({}));
-			if (!response.ok) throw new Error(reason(answer));
+			await call("upload", data);
 			form.hidden = true;
 			show({{ _("Done. You can close this page and tell Claude.") | tojson }});
 		} catch (error) {
@@ -74,8 +98,9 @@
 			show(error.message, true);
 		}
 	});
-	if (!token) {
-		form.hidden = true;
+	if (token) {
+		open_form();
+	} else {
 		show({{ _("This address is not complete. Ask Claude for a new one.") | tojson }}, true);
 	}
 </script>
